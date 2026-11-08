@@ -168,3 +168,16 @@
 - **验证**：`python -m unittest discover -s backend/tests -p "test_d7_docs_offline.py" -v` → `Ran 3 tests / OK / 0`，stdout：`docs: 200 / js_bytes=1685697 / css_bytes=187576`、`pages=9 / svg=200 / ico=307`、`paths=19`；全量 `discover -p "test_*.py"` → **`Ran 105 tests` / `OK` / 退出码 0**。`/docs` HTML 已不含 `jsdelivr` / `unpkg` / `cdn.`。
 - **文档同步**：`docs/测试与证据登记.md` 新增 §13.16（T-TEST-18 登记 + 资源清单）；`docs/部署清单.md` §5 静态路径表补 `/docs`、`/openapi.json`、vendor 资源、favicon；`README.md` 常见问题补「/docs 白屏」处置、测试数 102→105；`backend/README.md`、`PROJECT_RULES.md` 第零章/7.1 基线同步为 18 文件 / 105 项。
 - **边界**：不新增业务接口、不改任何契约与状态机；`create_app().openapi()` 仍 19 条路径。
+
+## [D8 暴露面收敛与验收复核] 2026-11-08 — D8-01
+
+- **任务标识**：`D8-01`
+- **范围**：公开仓库暴露面收敛（T-14）+ T-12 判定与分支选择 + D8 回归复核 + 答辩口径文档 + 门禁与待完成事项更新。**未外网部署、未填真实凭证、未做真人取证**。
+- **T-12 判定（分支 B）**：D8 开始时与结束时 T-12 均为「待执行（项目负责人）」。客观证据：`backend/.data/` 不存在；`verify_q5_evidence.py` 退出码 **2**；无 uvicorn 进程、8000 端口无监听（80/443 由无关软件 Steam++ Accelerator 占用）；`.env` 仍为 Mock 口径。故 D8 补齐与封存**无法执行**，按约定走**分支 B**：五/3 如实记**不通过**（原因具体化为「D8 补齐未执行」），并产出 `docs/答辩口径.md`。**D8 节点（≤D8 24:00）逾期，如实登记于 T-13。**
+- **暴露面收敛（T-14，关闭）**：`git rm --cached` 移除 17 项内部文档（3 份 `AI*.docx`、`PROJECT_RULES.md`、`AGENTS.md`、`CLAUDE.md`、`docs/需求基线.md`、`docs/执行计划.md`、`docs/决策记录.md`、`docs/待完成事项.md`、`docs/测试与证据登记.md`、`docs/取证操作清单.md`、`docs/部署清单.md`、`docs/交付物模板/`×4）；`.gitignore` 新增「内部过程文档与评估材料」段（`AI*.docx` / `PROJECT_RULES.md` / `AGENTS.md` / `CLAUDE.md` / `/docs/*.md` / `/docs/交付物模板/`）——**只忽略不删除，本地文件全部保留**。跟踪文件 **109 → 92**，`git ls-files` 复核无残留。README 文档入口收敛为 `docs/api/` 8 份契约 + 模块说明 + `CHANGELOG.md` + `.env.example`。
+- **未消除的暴露（如实告知）**：首版提交 `be85c5c` 在 Git 历史中**仍含这 17 个文件**；本轮未重写历史、未 force push。
+- **答辩口径（新增 `docs/答辩口径.md`）**：16 条逐条口径 + 五/3 专项说法（结论句 / 已完成 vs 缺口 / 补救四步 / 禁止说法）+ 五/1「1 真人 + AI」口径 + 本地演示脚本 + 12 条预设问答 + 证据索引 + 3 句保底话术。
+- **验证**：`pip check`（0）+ `import`（0）；全量 `unittest discover -s backend/tests -p "test_*.py"` → **105 tests / OK** / 退出码 **0**；`create_app().openapi()` → **19** 路径 / `APP_VERSION` 0.7.0 / 退出码 0；`verify_q5_evidence.py` 默认路径 → **退出码 2**（无数据，符合预期）。**未新增测试用例**，前两项由既有用例覆盖并同时通过。
+- **门禁状态变化**：**无前进**。四/1 维持「待双端验证（页面已齐）」；五/3 维持「不通过」（原因由「D7 取证未执行」更新为「D8 补齐未执行」）；五/2 维持不通过（交付物仍为模板）。汇总与 D7 相同：功能通过 3 / 待判据 6 / 不通过 6 / 待双端验证 1。**未把「本轮无退步」写成「本轮有进展」。**
+- **文档**：`docs/待完成事项.md`（D8 状态表 + T-14 + T-12/T-13 的 D8 复核记录）、`docs/执行计划.md`（**§1.1.5 D8 状态变化表** + D8 行说明）、`docs/测试与证据登记.md`（**§14**）、`README.md`（文档入口收敛）、`.gitignore`、本文件。以上 docs 除 `docs/api/` 外**均为本地留存、不入版本库**。
+- **证据与改动总结**：见本轮对话输出（按项目规则 1.6、1.7 与第五章模板）。
