@@ -91,11 +91,15 @@ python -m uvicorn app.main:create_app --factory --app-dir backend --host 127.0.0
 ## 本地开发约定
 
 ```powershell
-# 全量测试（105 项，退出码 0 才算通过）
+# 全量测试（105 项单元 + 1 项浏览器 E2E = 106 项，退出码 0 才算通过）
 python -m unittest discover -s backend/tests -p "test_*.py"
 
 # 只跑某一组
 python -m unittest discover -s backend/tests -p "test_d7_risk_check.py" -v
+
+# 只跑浏览器 E2E：自动起 uvicorn（随机端口）+ headless Chromium，
+# 走完注册/登录/简历/PDF/面试全链路，截图写入 docs/证据/（该目录不入库）
+python -m unittest discover -s backend/tests -p "test_e2e_playwright.py" -v
 
 # 取证证据核对（只读）
 python backend/scripts/verify_q5_evidence.py
@@ -121,7 +125,9 @@ python backend/scripts/verify_q5_evidence.py --user-id usr_xxx --user-id usr_yyy
 | D6 | Q5 三事件埋点（register / resume_created / interview_completed）、P3 页面 `resume.html` / `interview.html` |
 | D7 | 取证前风险排查 6 项、取证脚本与操作清单、4 份交付物模板 |
 
-最近一次全量验证：**105 项测试通过 / OpenAPI 19 条路径 / 真实 PDF 1 页 / 前端 10 项资源 200 / 三事件 CSV `q5_three_events_recorded=true`**，退出码均为 0（详细记录见内部文档 `docs/测试与证据登记.md` §13，本地留存）。
+最近一次全量验证：**106 项测试通过（105 项单元 + 1 项 Playwright 浏览器 E2E）/ OpenAPI 19 条路径 / 真实 PDF 1 页 / 前端 10 项资源 200 / 三事件 CSV `q5_three_events_recorded=true`**，退出码均为 0（详细记录见内部文档 `docs/测试与证据登记.md` §13–§15，本地留存）。
+
+> **E2E 口径**：浏览器 E2E 用测试账号 `e2e_demo_01` 跑在 `127.0.0.1` 随机端口，证明的是技术链路可跑通，**不是真人取证、不是外网发布**，不计入五/3。
 
 尚未完成（阻断验收，非"后续优化"）：
 

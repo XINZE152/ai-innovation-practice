@@ -46,3 +46,6 @@ AGENTS.md
 CLAUDE.md
 /docs/*.md
 /docs/交付物模板/
+
+# E2E 取证截图（E2E-01 起由 Playwright 生成，属内部验收证据，不入公开仓库）
+/docs/证据/

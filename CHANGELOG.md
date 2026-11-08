@@ -181,3 +181,16 @@
 - **门禁状态变化**：**无前进**。四/1 维持「待双端验证（页面已齐）」；五/3 维持「不通过」（原因由「D7 取证未执行」更新为「D8 补齐未执行」）；五/2 维持不通过（交付物仍为模板）。汇总与 D7 相同：功能通过 3 / 待判据 6 / 不通过 6 / 待双端验证 1。**未把「本轮无退步」写成「本轮有进展」。**
 - **文档**：`docs/待完成事项.md`（D8 状态表 + T-14 + T-12/T-13 的 D8 复核记录）、`docs/执行计划.md`（**§1.1.5 D8 状态变化表** + D8 行说明）、`docs/测试与证据登记.md`（**§14**）、`README.md`（文档入口收敛）、`.gitignore`、本文件。以上 docs 除 `docs/api/` 外**均为本地留存、不入版本库**。
 - **证据与改动总结**：见本轮对话输出（按项目规则 1.6、1.7 与第五章模板）。
+
+## [浏览器 E2E] 2026-11-08 — E2E-01
+
+- **任务标识**：`E2E-01` ｜ 新增 `backend/tests/test_e2e_playwright.py`（T-TEST-19）。
+- **范围**：首次真实 Chromium 浏览器点击 E2E；**未改任何业务代码、契约、前端 HTML/JS/CSS**（元素均已具备 id，动态项目输入框用结构选择器定位，未新增 `data-testid`）。
+- **实现**：`setUpClass` 起真实 `uvicorn` 子进程（随机空闲端口，同时托管 `frontend/static/` 与 `/api/v1/*`）+ `chromium.launch(headless=True)`；`tearDownClass` 关闭浏览器、终止服务、清理临时数据/日志/PDF。
+- **链路与点击**：`/`（首页 200）→ `/register.html` `#submit-btn` → `/login.html` `#submit-btn`（`wait_for_url("**/jobs.html")`，前端既有逻辑跳 jobs 页，再回首页验证登录态）→ `/resume.html` `#add-skill-btn`×2 / `#add-project-btn` / `#save-btn` / `#pdf-btn` → `/interview.html` `#start-btn` / `#answer-btn`×6 至 `completed`。
+- **数据隔离**：7 个数据文件 + 音频目录经环境变量指向 `TemporaryDirectory`；密钥动态生成、LLM/VOICE 强制 mock；`backend/.data/` 复核仍不存在。下载的 PDF（58,696 B，`%PDF-` 头）存临时目录并随清理删除。
+- **Q5 验证**：浏览器内 `GET /auth/me` 取 `user_id` → **直接读**临时 `usage_events.json` 断言 `{register, resume_created, interview_completed}` 各一条、5 列白名单 → `UsageEventStore` 交叉解析 → `verify_q5_evidence.py --usage-events …` **退出码 0**。
+- **截图（3 张，本地留存不入库）**：`docs/证据/E2E_截图_登录成功.png`、`E2E_截图_简历预览.png`、`E2E_截图_面试完成.png`；`.gitignore` 新增 `/docs/证据/`。
+- **验证**：`playwright 1.64.1` + `chromium-1248`（本机已有，未重新下载到 C 盘）；`pip check` 0、`compileall` 0；E2E 单跑 `Ran 1 test / OK / 0`；**既有 105 项 `OK / 0`（无变化）**；全量 discover `Ran 106 tests / OK / 0`。
+- **边界（重要）**：E2E 用测试账号 `e2e_demo_01`、跑在 `127.0.0.1` headless，**不是真人、不是外网发布**；截图与事件只证明技术链路可跑通，**不计入五/3 取证、不替代 T-12 / T-13，门禁结论不变**（四/1 待双端验证、五/3 不通过）。
+- **文档**：`docs/测试与证据登记.md` §15（T-TEST-19、命令原文与退出码、截图清单、隔离与清理复核）、`docs/待完成事项.md`（E2E-01 状态与「不得计为取证」口径）、`docs/答辩口径.md`（新增 Q13）、`README.md`（测试数 105→106 与 E2E 运行方式）、`.gitignore`。

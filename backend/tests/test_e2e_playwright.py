@@ -1,0 +1,423 @@
+"""E2E-01：Playwright 真实浏览器端到端点击测试。
+
+目标：用真实 Chromium 走完「注册 → 登录 → 生成简历（含预览与 PDF 下载）→ 语音模拟面试
+（作答至 completed）」整条前端链路，并在关键节点截图，最后用真实落盘的 `usage_events.json`
+断言 Q5 三事件（register / resume_created / interview_completed）齐全。
+
+设计要点（对齐 `PROJECT_RULES.md` 7.1 与 3.2）：
+- **真实进程**：在 setUpClass 启动一个真实 `uvicorn` 子进程（随机空闲端口），由它同时托管
+  静态页面与 `/api/v1/*`，浏览器通过 HTTP 访问——不是 ASGI 内存传输，也不是 mock。
+- **不污染真实数据**：全部 7 个数据文件路径与音频临时目录通过环境变量指向 `tempfile` 临时
+  目录，`backend/.data/` 全程不被写入；测试结束自动清理（含下载的 PDF）。
+- **不写真实凭证**：`SESSION_SECRET` / `LLM_API_KEY` 用 `secrets.token_hex()` 动态生成，
+  `LLM_PROVIDER` / `VOICE_PROVIDER` 强制 mock。
+- **不改业务代码**：前端元素均已具备 id（项目经历输入框用结构选择器定位），未新增
+  `data-testid`，未改动任何 HTML/JS/CSS。
+- **证据留存**：三张截图写入 `docs/证据/`（该目录已被 `.gitignore` 忽略，不进公开仓库）。
+
+运行方式：
+    python -m unittest discover -s backend/tests -p "test_e2e_playwright.py" -v
+"""
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+BACKEND = ROOT / "backend"
+# 单独跑本文件时（discover 以 backend/tests 为顶层）`app` 包可能不在 sys.path，
+# 显式补上，保证「单跑」与「全量 discover」两种方式都能导入。
+if str(BACKEND) not in sys.path:
+    sys.path.insert(0, str(BACKEND))
+
+from app.services.usage_events import Q5_EVENT_TYPES, UsageEventStore  # noqa: E402
+
+EVIDENCE_DIR = ROOT / "docs" / "证据"
+VERIFY_SCRIPT = BACKEND / "scripts" / "verify_q5_evidence.py"
+
+E2E_ACCOUNT = "e2e_demo_01"
+E2E_PASSWORD = "E2ePass2026"
+E2E_DISPLAY_NAME = "E2E 演示同学"
+
+# 作答 ≥30 字且含「结果/数据」标记 → 不会触发服务端追问，6 次作答即可走完一面 + 二面
+ANSWER_TEXT = (
+    "我在课程项目里负责后端接口，用 FastAPI 实现了 19 条路径，"
+    "压测结果显示平均响应 80 毫秒，比改造前快了 3 倍。"
+)
+
+SHOT_LOGIN = "E2E_截图_登录成功.png"
+SHOT_RESUME = "E2E_截图_简历预览.png"
+SHOT_INTERVIEW = "E2E_截图_面试完成.png"
+
+
+def _free_port() -> int:
+    """取一个空闲端口（先让内核分配，再释放归还）。"""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+class E2EPlaywrightTest(unittest.TestCase):
+    """单条端到端用例：一条真实用户旅程 + 三张截图 + Q5 三事件核对。"""
+
+    proc: subprocess.Popen
+    playwright = None
+    browser = None
+
+    # ------------------------------------------------------------------ setup
+    @classmethod
+    def setUpClass(cls) -> None:
+        from playwright.sync_api import sync_playwright  # 缺失即报错，不用 skip 掩盖
+
+        cls.port = _free_port()
+        cls.base_url = f"http://127.0.0.1:{cls.port}"
+        cls.data_dir = tempfile.TemporaryDirectory(prefix="e2e_data_")
+        cls.log_dir = tempfile.TemporaryDirectory(prefix="e2e_log_")
+        cls.data = Path(cls.data_dir.name)
+        cls.server_log = Path(cls.log_dir.name) / "uvicorn.log"
+
+        cls.usage_events_path = cls.data / "usage_events.json"
+
+        env = os.environ.copy()
+        env.update(
+            {
+                "SESSION_SECRET": secrets.token_hex(32),
+                "LLM_API_KEY": "e2e-placeholder-not-a-real-key",
+                "LLM_PROVIDER": "mock",
+                "VOICE_PROVIDER": "mock",
+                "PDF_ENGINE": "playwright",
+                "APP_ENV": "test-e2e",
+                # 提速：注册/登录各 1 次，无需 20 万次 PBKDF2
+                "PBKDF2_ITERATIONS": "1000",
+                "LOGIN_RATE_LIMIT": "50",
+                # 关键：7 个数据文件 + 音频目录全部落在临时目录
+                "USERS_FILE": str(cls.data / "users.json"),
+                "JOBS_FILE": str(cls.data / "jobs.json"),
+                "PROFILE_FILE": str(cls.data / "profile.json"),
+                "RESUMES_FILE": str(cls.data / "resumes.json"),
+                "INTERVIEWS_FILE": str(cls.data / "interviews.json"),
+                "USAGE_EVENTS_FILE": str(cls.usage_events_path),
+                "AUDIO_TEMP_DIR": str(cls.data / "audio_tmp"),
+            }
+        )
+
+        handle = cls.server_log.open("w", encoding="utf-8")
+        cls._log_handle = handle
+        cls.proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "app.main:create_app",
+                "--factory",
+                "--app-dir",
+                str(BACKEND),
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(cls.port),
+                "--log-level",
+                "warning",
+            ],
+            cwd=str(ROOT),
+            env=env,
+            stdout=handle,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+
+        try:
+            cls._wait_until_ready()
+            cls.playwright = sync_playwright().start()
+            cls.browser = cls.playwright.chromium.launch(headless=True)
+        except BaseException:
+            cls._stop_server()
+            cls.data_dir.cleanup()
+            cls.log_dir.cleanup()
+            raise
+
+        EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+
+    @classmethod
+    def _wait_until_ready(cls, timeout: float = 60.0) -> None:
+        """轮询到「匿名 /auth/me 返回 401」即视为服务就绪（说明路由与静态挂载都已生效）。"""
+        deadline = time.time() + timeout
+        last_error = ""
+        while time.time() < deadline:
+            if cls.proc.poll() is not None:
+                tail = cls._server_log_tail()
+                raise RuntimeError(f"uvicorn 启动即退出（退出码 {cls.proc.returncode}）：\n{tail}")
+            try:
+                with urllib.request.urlopen(
+                    f"{cls.base_url}/api/v1/auth/me", timeout=2
+                ) as resp:
+                    last_error = f"status={resp.status}"
+            except urllib.error.HTTPError as exc:
+                if exc.code == 401:
+                    return
+                last_error = f"status={exc.code}"
+            except Exception as exc:  # 连接被拒等，继续等
+                last_error = f"{type(exc).__name__}: {exc}"
+            time.sleep(0.2)
+        raise RuntimeError(f"uvicorn 在 {timeout}s 内未就绪（最后状态：{last_error}）\n{cls._server_log_tail()}")
+
+    @classmethod
+    def _server_log_tail(cls, limit: int = 60) -> str:
+        try:
+            lines = cls.server_log.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            return "（服务日志不可读）"
+        return "\n".join(lines[-limit:]) or "（服务日志为空）"
+
+    @classmethod
+    def _stop_server(cls) -> None:
+        proc = getattr(cls, "proc", None)
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
+        handle = getattr(cls, "_log_handle", None)
+        if handle is not None and not handle.closed:
+            handle.close()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if cls.browser is not None:
+            cls.browser.close()
+        if cls.playwright is not None:
+            cls.playwright.stop()
+        cls._stop_server()
+        # 临时数据（users/resumes/interviews/usage_events/下载的 PDF）与日志一并清理
+        cls.data_dir.cleanup()
+        cls.log_dir.cleanup()
+
+    # ------------------------------------------------------------------ helpers
+    def _shot(self, name: str) -> str:
+        path = EVIDENCE_DIR / name
+        self.page.screenshot(path=str(path), full_page=True)
+        return str(path)
+
+    def _answer_until_completed(self, max_steps: int = 20) -> int:
+        """提交作答直到 `#interview-state` 变为「已完成」，返回实际作答次数。"""
+        steps = 0
+        while steps < max_steps:
+            state = self.page.inner_text("#interview-state")
+            if "已完成" in state:
+                return steps
+            question = self.page.inner_text("#next-question")
+            self.assertTrue(
+                len(question) > 10 and "尚未开始" not in question,
+                f"第 {steps + 1} 次作答前没有拿到问题：{question!r}",
+            )
+            self.page.fill("#answer-text", ANSWER_TEXT)
+            self.page.click("#answer-btn")
+            # 成功提交后前端会清空输入框；完成态则由状态文案体现
+            self.page.wait_for_function(
+                """() => {
+                    const box = document.getElementById('answer-text');
+                    const state = document.getElementById('interview-state');
+                    return (box && box.value === '') || (state && state.textContent.includes('已完成'));
+                }""",
+                timeout=30_000,
+            )
+            msg = self.page.inner_text("#msg")
+            self.assertNotIn("失败", msg, f"第 {steps + 1} 次作答被服务端拒绝：{msg}")
+            steps += 1
+        self.fail(f"作答 {max_steps} 次仍未进入 completed 状态")
+
+    # ------------------------------------------------------------------- test
+    def test_01_full_user_journey_and_q5_events(self) -> None:
+        # 视口高于页面高度：整页截图不会因 sticky 导航在页面中部重复渲染
+        context = self.browser.new_context(accept_downloads=True, viewport={"width": 1366, "height": 1200})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        self.page = page
+        page.set_default_timeout(30_000)
+        page.set_default_navigation_timeout(30_000)
+
+        # 1) 服务可达：首页与静态资源由同一个 uvicorn 同时提供
+        resp = page.goto(f"{self.base_url}/", wait_until="domcontentloaded")
+        self.assertEqual(200, resp.status)
+        self.assertIn("职业发展助手", page.inner_text(".brand"))
+
+        # 2) 注册
+        page.goto(f"{self.base_url}/register.html")
+        page.fill("#account", E2E_ACCOUNT)
+        page.fill("#password", E2E_PASSWORD)
+        page.fill("#display_name", E2E_DISPLAY_NAME)
+        page.select_option("#role", "student")
+        page.fill("#email", "e2e_demo_01@example.com")
+        page.click("#submit-btn")
+        page.wait_for_function(
+            "() => document.getElementById('msg').textContent.includes('注册成功')",
+            timeout=20_000,
+        )
+
+        # 3) 登录 → 前端既有逻辑跳转 /jobs.html
+        page.goto(f"{self.base_url}/login.html")
+        page.fill("#account", E2E_ACCOUNT)
+        page.fill("#password", E2E_PASSWORD)
+        page.click("#submit-btn")
+        page.wait_for_url("**/jobs.html", timeout=20_000)
+
+        # 4) 回到首页确认登录态（导航栏出现显示名称），截图 ①
+        page.goto(f"{self.base_url}/")
+        page.wait_for_selector("#nav-user .nav-name", timeout=20_000)
+        self.assertIn(E2E_DISPLAY_NAME, page.inner_text("#nav-user"))
+        shot_login = self._shot(SHOT_LOGIN)
+
+        # 5) 生成简历：标题 + 简介 + 2 个技能 + 1 段项目经历 + 教育经历
+        page.goto(f"{self.base_url}/resume.html")
+        page.wait_for_selector("#nav-user .nav-name", timeout=20_000)
+        page.fill("#title", "张新洋 - AI 应用开发实习生")
+        page.fill("#summary", "人工智能专业应届生，熟悉 FastAPI 后端与大模型应用落地，做过 3 个可演示项目。")
+        for skill in ("Python", "FastAPI"):
+            page.fill("#skill-input", skill)
+            page.click("#add-skill-btn")
+        page.click("#add-project-btn")
+        page.fill("#project-list div input", "AI 赋能职业发展平台")
+        page.fill(
+            "#project-list div textarea",
+            "独立完成后端 19 条接口与接口契约，Playwright 渲染 A4 单页 PDF，105 项单元测试全通过。",
+        )
+        page.fill("#education", "中国计量大学 人工智能 本科 2023-2027")
+        page.click("#save-btn")
+        page.wait_for_function(
+            "() => document.getElementById('msg').textContent.includes('保存成功')",
+            timeout=30_000,
+        )
+        resume_id = page.input_value("#resume-id")
+        self.assertTrue(resume_id.startswith("res_"), f"未拿到 resume_id：{resume_id!r}")
+
+        # 6) 预览：iframe srcdoc 由服务端模板渲染，非空即视为出现预览结果
+        page.wait_for_function(
+            """() => {
+                const f = document.getElementById('resume-preview');
+                return f && typeof f.srcdoc === 'string' && f.srcdoc.length > 500;
+            }""",
+            timeout=30_000,
+        )
+        self.assertIn("Python", page.frame_locator("#resume-preview").locator("body").inner_text())
+        self.assertIn("估算页数", page.inner_text("#page-info"))
+        shot_resume = self._shot(SHOT_RESUME)
+
+        # 7) 导出 PDF：必须触发真实下载，且文件是有效 PDF
+        with page.expect_download(timeout=60_000) as download_info:
+            page.click("#pdf-btn")
+        download = download_info.value
+        pdf_path = Path(self.data_dir.name) / "download" / download.suggested_filename
+        pdf_path.parent.mkdir(parents=True, exist_ok=True)
+        download.save_as(str(pdf_path))
+        self.assertTrue(download.suggested_filename.endswith(".pdf"), download.suggested_filename)
+        head = pdf_path.read_bytes()[:5]
+        self.assertEqual(b"%PDF-", head, "下载内容不是 PDF")
+        self.assertGreater(pdf_path.stat().st_size, 1_000, "PDF 过小，疑似失败")
+        page.wait_for_function(
+            "() => document.getElementById('pdf-result').textContent.includes('已导出')",
+            timeout=30_000,
+        )
+        self.assertIn("页", page.inner_text("#pdf-result"))
+
+        # 8) 语音模拟面试：创建 → 逐题作答 → completed
+        page.goto(f"{self.base_url}/interview.html")
+        page.wait_for_selector("#nav-user .nav-name", timeout=20_000)
+        page.fill("#resume-id", resume_id)
+        page.click("#start-btn")
+        page.wait_for_function(
+            "() => document.getElementById('interview-state').textContent.trim() !== '未开始'",
+            timeout=30_000,
+        )
+        answers = self._answer_until_completed()
+
+        self.assertIn("已完成", page.inner_text("#interview-state"))
+        self.assertIn("面试已结束", page.inner_text("#next-question"))
+        self.assertGreaterEqual(len(page.locator("#question-list li").all()), 6)
+        self.assertGreaterEqual(len(page.locator("#answer-list li").all()), 6)
+        shot_interview = self._shot(SHOT_INTERVIEW)
+
+        # 9) Q5 三事件核对：**直接读临时目录下落盘的 usage_events.json**（不经过接口响应）
+        user_id = page.evaluate(
+            """async () => {
+                const token = sessionStorage.getItem('career_token') || '';
+                const resp = await fetch('/api/v1/auth/me', {
+                    headers: token ? {Authorization: 'Bearer ' + token} : {}
+                });
+                const payload = await resp.json();
+                return (payload.data && payload.data.user && payload.data.user.user_id) || '';
+            }"""
+        )
+        self.assertTrue(user_id.startswith("usr_"), f"未拿到 user_id：{user_id!r}")
+        self.assertTrue(self.usage_events_path.is_file(), "usage_events.json 未落盘")
+
+        raw = json.loads(self.usage_events_path.read_text(encoding="utf-8"))
+        self.assertIn("usage_events", raw, f"落盘文件结构不符：{sorted(raw)}")
+        rows = list(raw["usage_events"].values())
+        mine = [e for e in rows if e.get("user_id") == user_id]
+        types = [e["event_type"] for e in mine]
+        self.assertEqual(
+            set(Q5_EVENT_TYPES),
+            set(types),
+            f"Q5 三事件不齐全：实际 {types}（该用户 {len(mine)} 条 / 全库 {len(rows)} 条）",
+        )
+        self.assertEqual(len(Q5_EVENT_TYPES), len(types), f"三事件应各一条：{types}")
+        for event in mine:
+            self.assertEqual(
+                {"event_id", "event_type", "user_id", "created_at", "result"},
+                set(event),
+                f"事件字段不是 5 列白名单：{sorted(event)}",
+            )
+        # 用项目自带存储类交叉读一遍，确认文件可被正常解析（不是格式错乱的 JSON）
+        parsed = UsageEventStore(str(self.usage_events_path)).events()
+        self.assertEqual(
+            sorted(types),
+            sorted(e["event_type"] for e in parsed if e.get("user_id") == user_id),
+            "UsageEventStore 解析结果与原始 JSON 不一致",
+        )
+
+        # 10) 用项目自带取证脚本再核一遍（退出码 0 = 该用户三事件齐全）
+        verify = subprocess.run(
+            [sys.executable, str(VERIFY_SCRIPT), "--usage-events", str(self.usage_events_path)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            cwd=str(ROOT),
+        )
+        self.assertEqual(0, verify.returncode, f"verify_q5_evidence 退出码非 0：{verify.stdout}{verify.stderr}")
+
+        # 11) 报告数据（stdout 供人工核对）
+        print(
+            "E2E-01: " + json.dumps(
+                {
+                    "base_url": self.base_url,
+                    "account": E2E_ACCOUNT,
+                    "user_id": user_id,
+                    "resume_id": resume_id,
+                    "answers": answers,
+                    "interview_state": page.inner_text("#interview-state"),
+                    "q5_event_types": types,
+                    "usage_events_total": len(rows),
+                    "pdf_bytes": pdf_path.stat().st_size,
+                    "verify_exit": verify.returncode,
+                    "screenshots": [shot_login, shot_resume, shot_interview],
+                },
+                ensure_ascii=False,
+            ),
+            flush=True,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
