@@ -397,7 +397,51 @@ class E2EPlaywrightTest(unittest.TestCase):
         )
         self.assertEqual(0, verify.returncode, f"verify_q5_evidence 退出码非 0：{verify.stdout}{verify.stderr}")
 
-        # 11) 报告数据（stdout 供人工核对）
+        # 11) 断网兜底回归（CODE-REVIEW-01 批次 1 #4）：
+        #     浏览器置为离线后，重新调用 initNav(true)，必须保留令牌、留在原页面。
+        context.set_offline(True)
+        offline = page.evaluate(
+            """async () => {
+                const before = sessionStorage.getItem('career_token') || '';
+                const res = await window.CareerAPI.get('/api/v1/auth/me');
+                window.CareerAuth.initNav(true);
+                await new Promise(function (resolve) { setTimeout(resolve, 250); });
+                return {
+                    code: res.code,
+                    status: res.status,
+                    ok: res.ok,
+                    tokenBefore: before.length,
+                    tokenAfter: (sessionStorage.getItem('career_token') || '').length,
+                    path: location.pathname,
+                    banner: (document.getElementById('net-banner') || {}).textContent || ''
+                };
+            }"""
+        )
+        self.assertFalse(offline["ok"], f"离线时不应返回成功：{offline}")
+        self.assertIn(
+            offline["code"], ("E_OFFLINE", "E_NETWORK", "E_TIMEOUT"),
+            f"离线应判为网络类错误，而不是 401：{offline}",
+        )
+        self.assertGreater(offline["tokenBefore"], 0, "离线前应有登录令牌")
+        self.assertEqual(
+            offline["tokenBefore"], offline["tokenAfter"],
+            "网络错误时令牌被清除（会被踢回登录页）",
+        )
+        self.assertEqual("/interview.html", offline["path"], "网络错误时不应跳转")
+        self.assertIn("登录态", offline["banner"], f"未出现可恢复提示：{offline}")
+        page.wait_for_timeout(300)
+        self.assertIn("/interview.html", page.url, "离线后被跳回登录页")
+
+        # 恢复网络后，一次成功请求应自动收起顶部提示条
+        context.set_offline(False)
+        page.evaluate("async () => { await window.CareerAPI.get('/api/v1/auth/me'); }")
+        recovered = page.evaluate(
+            "() => ({ banner: !!document.getElementById('net-banner'), url: location.pathname })"
+        )
+        self.assertFalse(recovered["banner"], "恢复网络后提示条未收起")
+        self.assertEqual("/interview.html", recovered["url"])
+
+        # 12) 报告数据（stdout 供人工核对）
         print(
             "E2E-01: " + json.dumps(
                 {
@@ -411,6 +455,9 @@ class E2EPlaywrightTest(unittest.TestCase):
                     "usage_events_total": len(rows),
                     "pdf_bytes": pdf_path.stat().st_size,
                     "verify_exit": verify.returncode,
+                    "offline_code": offline["code"],
+                    "offline_token_kept": offline["tokenBefore"] == offline["tokenAfter"],
+                    "offline_url_kept": recovered["url"] == "/interview.html",
                     "screenshots": [shot_login, shot_resume, shot_interview],
                 },
                 ensure_ascii=False,

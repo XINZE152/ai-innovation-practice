@@ -62,8 +62,16 @@
         ul.textContent = '';
         if (!items || !items.length) {
           var li = document.createElement('li');
-          li.className = 'muted';
-          li.textContent = '暂无录入记录。';
+          li.className = 'empty-state';
+          var hint = document.createElement('p');
+          hint.className = 'muted';
+          hint.textContent = '暂无录入记录。现在就可以录入第一条企业人才需求。';
+          li.appendChild(hint);
+          var go = document.createElement('a');
+          go.className = 'empty-action';
+          go.href = '#job-form';
+          go.textContent = '去录入第一条需求';
+          li.appendChild(go);
           ul.appendChild(li);
           return;
         }

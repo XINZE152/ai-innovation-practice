@@ -102,8 +102,16 @@
           document.getElementById('export_authorized').checked = !!res.data.export_authorized;
           if (!skills.length) {
             var li = document.createElement('li');
-            li.className = 'muted';
-            li.textContent = '暂无自评记录。';
+            li.className = 'empty-state';
+            var hint = document.createElement('p');
+            hint.className = 'muted';
+            hint.textContent = '暂无自评记录。添加一个技能标签就能开始。';
+            li.appendChild(hint);
+            var go = document.createElement('a');
+            go.className = 'empty-action';
+            go.href = '#skill_name';
+            go.textContent = '去添加第一个技能';
+            li.appendChild(go);
             ul.appendChild(li);
             return;
           }

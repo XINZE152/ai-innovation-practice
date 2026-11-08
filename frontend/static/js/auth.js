@@ -1,5 +1,7 @@
-/* 注册 / 登录 / 当前用户（D5-01）
+/* 注册 / 登录 / 当前用户（D5-01 / CODE-REVIEW-01 批次 1 #4）
  * 依赖 api.js。令牌仅存 sessionStorage，不写 localStorage、不写日志、不进 URL。
+ * 关键：me() 失败时严格区分「真 401」与「离线 / 断网 / 超时」——
+ * 只有真 401 才清令牌并跳登录页；网络类错误保留登录态与当前页面。
  */
 (function (global) {
   'use strict';
@@ -45,8 +47,21 @@
     me().then(function (res) {
       if (!slot) { return; }
       if (!res.ok) {
-        API.clearToken();
-        if (requireLogin) { API.redirectToLogin(); }
+        // ① 真的未授权（令牌失效 / 过期）：才清令牌并跳登录页
+        if (res.status === 401 || res.code === 'E_UNAUTHORIZED') {
+          API.clearToken();
+          if (requireLogin) { API.redirectToLogin(); }
+          return;
+        }
+        // ② 离线 / 断网 / 超时：绝不清令牌、绝不跳登录页，只给可恢复提示
+        if (API.isNetworkIssue && API.isNetworkIssue(res.code)) {
+          var hint = document.createElement('span');
+          hint.className = 'nav-name';
+          hint.textContent = '网络暂不可用（登录态已保留）';
+          slot.appendChild(hint);
+          return;
+        }
+        // ③ 其他业务错误同样不清令牌，避免演示中途被踢出
         return;
       }
       var user = res.data.user || {};

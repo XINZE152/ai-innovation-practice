@@ -107,9 +107,26 @@ python backend/scripts/verify_q5_evidence.py --user-id usr_xxx --user-id usr_yyy
 ```
 
 - 测试全部使用临时目录，**不写 `backend/.data/`**；本地自测产生的数据不得计入五/3 取证
-- `backend/.data/` 是运行期数据目录，已被 `.gitignore` 忽略；重启/迁移必须保留
+- `backend/.data/` 是运行期数据目录，已被 `.gitignore` 忽略；重启/迁移必须保留。演示种子脚本写入**独立子目录**（如 `backend/.data/demo`），与根级真实取证文件物理隔离
 - 接口或状态机有任何改动，先跑全量再提交；证据（命令 + stdout + 退出码）登记到内部文档 `docs/测试与证据登记.md`（本地留存，不入库）
 - 不新增数据库 / ORM / 迁移框架；不写附录1 模块（爬虫、题库、画像、标杆库、教师端全班学情、学校端）
+
+## 现场演示前准备（防白板 / 断网兜底）
+
+```powershell
+# 1) 注入演示种子数据（--data-dir 必填，脚本拒绝写入真实取证根目录）
+python backend/scripts/seed_demo_data.py --data-dir backend/.data/demo
+
+# 只读体检 / 重建
+python backend/scripts/seed_demo_data.py --data-dir backend/.data/demo --check
+python backend/scripts/seed_demo_data.py --data-dir backend/.data/demo --reset
+```
+
+脚本运行结束会打印一组 PowerShell 环境变量命令（7 个数据路径），逐行粘贴后再启动服务即可看到 5 个账号、3 个岗位、3 份简历与 3 场已完成面试。演示账号统一为 `demo_*`，密码 `Demo2026pass`。
+
+> **⚠️ 演示数据不是取证证据**：`demo_*` 是自动化账号，不是真人用户；演示目录下的 `usage_events.json` 不构成 Q5 证据三件套，**不得用于五/3 验收**。真实取证文件仍在 `backend/.data/*.json`（根级），`verify_q5_evidence.py` 默认只读该路径。
+
+**断网兜底**：所有请求带 8 秒超时；离线 / 断网 / 超时会在页面顶部显示可恢复提示，**保留登录态、不跳登录页**（只有服务端真 401 才会清令牌并跳转）。恢复网络后重新点击即可继续，提示条自动收起。
 
 ## 项目状态
 
@@ -134,7 +151,7 @@ python backend/scripts/verify_q5_evidence.py --user-id usr_xxx --user-id usr_yyy
 - **T-12 外网发布 + 电脑/手机双端验证**：未执行。未完成则「电脑手机均能操作」只能记「待双端验证」，不能记功能通过
 - **T-13 ≥12 名真人用户取证 + 证据封存**：未执行。缺知情同意书（T-06）、外网地址（T-05），故「外网发布 + 10+ 真人用户」仍为不通过
 - 五类交付物终稿、答辩排期（T-01）、Q6/Q8 书面判据（T-02/T-09）
-- 附录1 模块、数据库 / ORM / 迁移、浏览器端 E2E 自动化：本期不做
+- 附录1 模块、数据库 / ORM / 迁移：本期不做
 
 门禁现状（16 条）：功能通过 3 / 功能通过但字面验收待判据 6 / 不通过 6 / 待双端验证 1。逐条判定见内部文档 `docs/执行计划.md` §1.1（本地留存）。
 

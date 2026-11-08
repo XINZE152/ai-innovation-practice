@@ -194,3 +194,15 @@
 - **验证**：`playwright 1.64.1` + `chromium-1248`（本机已有，未重新下载到 C 盘）；`pip check` 0、`compileall` 0；E2E 单跑 `Ran 1 test / OK / 0`；**既有 105 项 `OK / 0`（无变化）**；全量 discover `Ran 106 tests / OK / 0`。
 - **边界（重要）**：E2E 用测试账号 `e2e_demo_01`、跑在 `127.0.0.1` headless，**不是真人、不是外网发布**；截图与事件只证明技术链路可跑通，**不计入五/3 取证、不替代 T-12 / T-13，门禁结论不变**（四/1 待双端验证、五/3 不通过）。
 - **文档**：`docs/测试与证据登记.md` §15（T-TEST-19、命令原文与退出码、截图清单、隔离与清理复核）、`docs/待完成事项.md`（E2E-01 状态与「不得计为取证」口径）、`docs/答辩口径.md`（新增 Q13）、`README.md`（测试数 105→106 与 E2E 运行方式）、`.gitignore`。
+
+## [演示防翻车 批次 1] 2026-11-09 — CODE-REVIEW-01-B1
+
+- **任务标识**：`CODE-REVIEW-01-B1` ｜ 依据《项目优化清单与实施方案》批次 1（#1 / #4 / #3 / #5 / #6）。**未改后端业务代码、未新增 HTTP 路由、未新增测试用例**（总数仍 106）。
+- **#1 演示种子数据**：新增 `backend/scripts/seed_demo_data.py`。强制 `--data-dir`（缺省拒绝、拒绝真实取证根目录 `backend/.data`、拒绝仓库根目录及其祖先）；`--check` 只读体检、`--reset` 仅在有 `DEMO_SEED_MARKER.json` 时删除脚本自己生成的 6 个 JSON（不递归删目录）。**严格走 service 层**：`build_runtime(load_settings(env=…))` 全脚本只调一次 → `auth.register/login` + `tokens.verify` 还原 `Principal` → `jobs.create` / `profile.put` / `resumes.create` / `interviews.create|answer`。造 5 账号（教师/3 学生/校友）+ 3 岗位 + 3 自评 + 3 简历 + 3 场 `completed` 面试，11 条 usage_event 全部落在演示目录。
+- **隔离与红线**：`demo_*` 账号显式标注**不是真人**；演示目录写 `DEMO_SEED_MARKER.json`；真实取证文件仍在 `backend/.data/*.json`（根级，复核**不存在**）；`verify_q5_evidence.py` 默认路径仍退出码 **2**，五/3 结论不变。脚本打印 PowerShell 5.1 可用的 7 个数据路径环境变量命令。
+- **#4 断网/超时兜底**：`frontend/static/js/api.js` 加入 `AbortController` + 8s 超时、`navigator.onLine` 离线判定、`E_OFFLINE / E_NETWORK / E_TIMEOUT` 三类网络错误与顶部可恢复提示条（`showNetworkBanner` / `hideNetworkBanner`，只用 `textContent`）、成功请求自动收起；**只有真 401 才 `redirectToLogin()`**。`frontend/static/js/auth.js::initNav` 改为：真 401 才 `clearToken()` + 跳转；网络类错误**保留令牌与当前页面**，仅在导航栏提示「网络暂不可用（登录态已保留）」。所有页面「提交中…」的禁用态不再可能永久悬挂。
+- **#3 错误提示强化**：`frontend/static/css/app.css` 为 `.msg-error` / `.msg-ok` 增加红/绿底色、左边框、加粗与状态符号；新增 `.net-banner` 顶部提示条样式。未改任何 id 与提示文案。
+- **#5 / #6 文案与空状态**：`me.html` 删除「简历与面试页面将在 D6 上线」过时表述，补齐 AI 简历 / 模拟面试的导航与快捷入口；`jobs.html` / `profile.html` / `skills.html` 空列表改为带「去录入 / 去添加 / 去粘贴 JD」一键跳转的空状态卡（`app.css` 新增 `.empty-state` / `.empty-action`）。
+- **E2E 回归增强**：`backend/tests/test_e2e_playwright.py` 在原有用例末尾追加**断网断言**（不新增用例）：`context.set_offline(True)` 后调用 `initNav(true)`，断言 `E_OFFLINE`、令牌长度不变、URL 仍 `/interview.html`、出现「登录态」提示；恢复网络后提示条自动收起。
+- **验证（全绿）**：前端安全自检 `test_d6_frontend.py` 3 项 `OK / 0`；E2E `Ran 1 test / OK / 0`，stdout 含 `offline_code=E_OFFLINE / offline_token_kept=true / offline_url_kept=true`；**全量 `Ran 106 tests / OK / 退出码 0`**；种子脚本注入 0、`--check` 0、拒绝路径退出码 2、`--reset` 重建 0。
+- **文档**：`README.md`（现场演示前准备、断网兜底、修正两处过时表述）、`CHANGELOG.md`（本节）、`docs/测试与证据登记.md` §16、`docs/待完成事项.md`（批次 1 状态与 T-12 证据口径细化）、`docs/答辩口径.md`（Q14 演示数据口径）。

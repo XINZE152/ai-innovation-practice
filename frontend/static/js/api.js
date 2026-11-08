@@ -1,13 +1,52 @@
-/* 统一 API 封装（D5-01）
+/* 统一 API 封装（D5-01 / CODE-REVIEW-01 批次 1 #4）
  * - 所有接口走同源 /api/v1/*，无 CORS、无构建。
  * - 统一响应信封 {code, message, trace_id, data}：成功 code === "OK"。
  * - 令牌只存 sessionStorage，绝不写 localStorage / URL / 日志。
- * - 401 自动清除令牌并跳登录页。
+ * - **只有真 401 才清令牌并跳登录页**；E_OFFLINE / E_NETWORK / E_TIMEOUT 一律
+ *   保留登录态、不跳转，只在页面顶部给出可恢复提示（现场断网防翻车）。
+ * - 所有请求带超时上限，避免按钮永久停在「提交中…」。
  */
 (function (global) {
   'use strict';
 
   var TOKEN_KEY = 'career_token';
+  var DEFAULT_TIMEOUT_MS = 8000;
+  var NETWORK_ISSUE_CODES = ['E_OFFLINE', 'E_NETWORK', 'E_TIMEOUT'];
+
+  /** 是否为「网络类」问题（与真 401 严格区分，auth.js 据此决定要不要清令牌）。 */
+  function isNetworkIssue(code) {
+    return NETWORK_ISSUE_CODES.indexOf(code) !== -1;
+  }
+
+  /** 顶部可恢复提示条：只用 textContent，不解析任何 HTML。 */
+  function showNetworkBanner(text) {
+    if (typeof document === 'undefined' || !document.body) { return; }
+    var el = document.getElementById('net-banner');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'net-banner';
+      el.className = 'net-banner';
+      el.setAttribute('role', 'status');
+      document.body.insertBefore(el, document.body.firstChild);
+    }
+    el.textContent = String(text || '');
+  }
+
+  function hideNetworkBanner() {
+    if (typeof document === 'undefined') { return; }
+    var el = document.getElementById('net-banner');
+    if (el && el.parentNode) { el.parentNode.removeChild(el); }
+  }
+
+  /** 浏览器自身的上下线事件：离线时提示「登录态保留」，恢复后自动收起。 */
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('offline', function () {
+      showNetworkBanner('当前已离线：页面与登录态都会保留，恢复网络后重新点击即可继续。');
+    });
+    global.addEventListener('online', function () {
+      hideNetworkBanner();
+    });
+  }
 
   function getToken() {
     try { return global.sessionStorage.getItem(TOKEN_KEY) || ''; }
@@ -57,6 +96,31 @@
       }
     }
 
+    // 现场演示防翻车：浏览器明确离线时直接给出可判定结果，不发悬挂请求
+    if (global.navigator && global.navigator.onLine === false) {
+      var offlineMessage = '当前处于离线状态：登录态已保留，恢复网络后重试即可。';
+      showNetworkBanner(offlineMessage);
+      return Promise.resolve({
+        ok: false, code: 'E_OFFLINE', message: offlineMessage,
+        trace_id: '', data: {}, status: 0
+      });
+    }
+
+    // 每个请求都有超时上限：AbortController 触发后 fetch 一定会 settle，
+    // 页面里 btn.disabled=true 的「提交中…」状态不会永远卡住。
+    var controller = typeof AbortController !== 'undefined'
+      ? new AbortController() : null;
+    var timeoutMs = Number(options.timeout) > 0
+      ? Number(options.timeout) : DEFAULT_TIMEOUT_MS;
+    var timer = null;
+    if (controller) {
+      init.signal = controller.signal;
+      timer = global.setTimeout(function () { controller.abort(); }, timeoutMs);
+    }
+    function cleanupTimer() {
+      if (timer !== null) { global.clearTimeout(timer); timer = null; }
+    }
+
     return global.fetch(path, init).then(function (resp) {
       return resp.text().then(function (text) {
         var payload;
@@ -70,14 +134,24 @@
           data: payload.data || {},
           status: resp.status
         };
+        cleanupTimer();
+        if (result.ok) { hideNetworkBanner(); }
+        // 只有服务端真的返回 401 才清令牌并跳转；网络类错误不会走到这里
         if (resp.status === 401 && options.auth !== false) {
           redirectToLogin();
         }
         return result;
       });
     }).catch(function () {
+      cleanupTimer();
       // 不打印网络错误里的 URL（避免令牌等信息泄露）
-      return { ok: false, code: 'E_NETWORK', message: '网络异常，请稍后重试', trace_id: '', data: {}, status: 0 };
+      var timedOut = !!(controller && controller.signal.aborted);
+      var code = timedOut ? 'E_TIMEOUT' : 'E_NETWORK';
+      var message = timedOut
+        ? '请求超时：请确认后端服务仍在运行，然后重试（登录态已保留）。'
+        : '网络异常：请检查连接后重试（登录态已保留）。';
+      showNetworkBanner(message);
+      return { ok: false, code: code, message: message, trace_id: '', data: {}, status: 0 };
     });
   }
 
@@ -111,6 +185,9 @@
     setToken: setToken,
     clearToken: clearToken,
     redirectToLogin: redirectToLogin,
+    isNetworkIssue: isNetworkIssue,
+    showNetworkBanner: showNetworkBanner,
+    hideNetworkBanner: hideNetworkBanner,
     request: request,
     get: get,
     post: post,
