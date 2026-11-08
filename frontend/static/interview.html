@@ -84,6 +84,7 @@
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
+  <script src="/static/js/ui.js"></script>
   <script>
     (function () {
       'use strict';
@@ -183,10 +184,13 @@
       }
 
       function start() {
+        var startBtn = document.getElementById('start-btn');
         var resumeId = document.getElementById('resume-id').value.trim();
         var body = {resume_id: resumeId || null};
+        window.CareerUI.setLoading(startBtn, true);
         API.showMessage(msgEl, '创建中…', false);
         API.post('/api/v1/interviews', body).then(function (res) {
+          window.CareerUI.setLoading(startBtn, false);
           if (!res.ok) {
             API.showMessage(msgEl, res.message || res.code || '创建失败', true);
             return;
@@ -217,11 +221,11 @@
         }
         var text = answerInput.value.trim();
         if (text.length < 2) { API.showMessage(msgEl, '作答至少 2 个字符', true); return; }
-        answerBtn.disabled = true;
+        window.CareerUI.setLoading(answerBtn, true);
         API.post('/api/v1/interviews/' + encodeURIComponent(currentId) + '/answers',
           {question_id: nextQuestion.question_id, answer_text: text})
           .then(function (res) {
-            answerBtn.disabled = false;
+            window.CareerUI.setLoading(answerBtn, false);
             if (!res.ok) {
               API.showMessage(msgEl, res.message || res.code || '提交失败', true);
               return;
@@ -261,6 +265,7 @@
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
         renderLists(null);
+        window.CareerUI.attachCounter(document.getElementById('answer-text'), 2, 4000);
       });
       document.getElementById('start-btn').addEventListener('click', start);
       document.getElementById('load-btn').addEventListener('click', load);

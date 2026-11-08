@@ -52,11 +52,15 @@
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
+  <script src="/static/js/ui.js"></script>
   <script>
     (function () {
       'use strict';
       var API = window.CareerAPI, Auth = window.CareerAuth;
-      document.addEventListener('DOMContentLoaded', function () { Auth.initNav(true); });
+      document.addEventListener('DOMContentLoaded', function () {
+        Auth.initNav(true);
+        window.CareerUI.attachCounter(document.getElementById('jd_text'), 30, 20000);
+      });
       document.getElementById('skill-form').addEventListener('submit', function (ev) {
         ev.preventDefault();
         var msg = document.getElementById('msg');
@@ -64,10 +68,10 @@
         var payload = { jd_text: document.getElementById('jd_text').value.trim() };
         var jobId = document.getElementById('job_id').value.trim();
         if (jobId) { payload.job_id = jobId; }
-        btn.disabled = true;
+        window.CareerUI.setLoading(btn, true);
         API.showMessage(msg, '分析中…', false);
         API.post('/api/v1/skills/analyze', payload).then(function (res) {
-          btn.disabled = false;
+          window.CareerUI.setLoading(btn, false);
           var ul = document.getElementById('skill-list');
           ul.textContent = '';
           if (!res.ok) {

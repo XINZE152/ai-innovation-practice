@@ -75,7 +75,7 @@
         </div>
         <div class="msg" id="pdf-result"></div>
         <iframe id="resume-preview" title="简历预览"
-                style="width:100%;height:520px;border:1px solid #dce2ea;border-radius:6px;background:#fff;margin-top:10px"></iframe>
+                style="width:100%;height:60vh;min-height:320px;max-height:520px;border:1px solid #e1e7f0;border-radius:8px;background:#fff;margin-top:10px"></iframe>
         <p class="muted" id="page-info">尚未生成预览。</p>
       </section>
     </div>
@@ -83,6 +83,7 @@
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
+  <script src="/static/js/ui.js"></script>
   <script>
     (function () {
       'use strict';
@@ -226,13 +227,13 @@
         var data = payload();
         if (!data.title) { API.showMessage(msgEl, '请填写简历标题', true); return; }
         if (!data.summary) { API.showMessage(msgEl, '请填写个人简介', true); return; }
-        btn.disabled = true;
+        window.CareerUI.setLoading(btn, true);
         API.showMessage(msgEl, '保存中…', false);
         var req = currentId
           ? API.put('/api/v1/resumes/' + encodeURIComponent(currentId), data)
           : API.post('/api/v1/resumes', data);
         req.then(function (res) {
-          btn.disabled = false;
+          window.CareerUI.setLoading(btn, false);
           if (!res.ok) { handleError(res, msgEl); return; }
           currentId = res.data.resume.resume_id;
           document.getElementById('resume-id').value = currentId;
@@ -244,9 +245,12 @@
 
       function exportPdf() {
         if (!currentId) { API.showMessage(pdfMsgEl, '请先保存简历再导出', true); return; }
+        var pdfBtn = document.getElementById('pdf-btn');
+        window.CareerUI.setLoading(pdfBtn, true);
         API.showMessage(pdfMsgEl, '正在渲染 PDF…', false);
         API.post('/api/v1/resumes/' + encodeURIComponent(currentId) + '/pdf')
           .then(function (res) {
+            window.CareerUI.setLoading(pdfBtn, false);
             if (!res.ok) { handleError(res, pdfMsgEl); return; }
             var data = res.data;
             var binary = atob(data.content_base64 || '');
@@ -272,6 +276,7 @@
         Auth.initNav(true);
         renderSkills();
         renderProjects();
+        window.CareerUI.attachCounter(document.getElementById('summary'), 0, 400);
       });
       document.getElementById('add-skill-btn').addEventListener('click', function () {
         var input = document.getElementById('skill-input');

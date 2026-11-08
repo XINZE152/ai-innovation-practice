@@ -206,3 +206,16 @@
 - **E2E 回归增强**：`backend/tests/test_e2e_playwright.py` 在原有用例末尾追加**断网断言**（不新增用例）：`context.set_offline(True)` 后调用 `initNav(true)`，断言 `E_OFFLINE`、令牌长度不变、URL 仍 `/interview.html`、出现「登录态」提示；恢复网络后提示条自动收起。
 - **验证（全绿）**：前端安全自检 `test_d6_frontend.py` 3 项 `OK / 0`；E2E `Ran 1 test / OK / 0`，stdout 含 `offline_code=E_OFFLINE / offline_token_kept=true / offline_url_kept=true`；**全量 `Ran 106 tests / OK / 退出码 0`**；种子脚本注入 0、`--check` 0、拒绝路径退出码 2、`--reset` 重建 0。
 - **文档**：`README.md`（现场演示前准备、断网兜底、修正两处过时表述）、`CHANGELOG.md`（本节）、`docs/测试与证据登记.md` §16、`docs/待完成事项.md`（批次 1 状态与 T-12 证据口径细化）、`docs/答辩口径.md`（Q14 演示数据口径）。
+
+## [UI 美化与交互 批次 2] 2026-11-09 — CODE-REVIEW-01-B2
+
+- **任务标识**：`CODE-REVIEW-01-B2` ｜ 覆盖《项目优化清单与实施方案》#7 / #8 / #9 / #10 / #18。**未改任何 HTML id、未改报错与核心按钮文案、未改后端业务代码、未新增测试用例**（总数仍 106）。
+- **#7 主题升级**：`frontend/static/css/app.css` 重写设计令牌（科技蓝 `#2563eb` 主色 + 深灰文字 + 浅灰背景、统一 `--radius` / `--radius-sm`、两级阴影、过渡曲线）；`.card` 加轻微阴影与 hover 层次；`.hero` 改为蓝色渐变 + 白色标题 + 悬浮式快捷入口；标题 25px / 正文 15px / 行高 1.7，容器与卡片留白加大。零构建、无外部字体与 CDN。
+- **#8 按钮反馈与 Loading**：新增 `frontend/static/js/ui.js`（`setLoading` / `attachCounter`，全部 DOM 操作只用 `createElement` / `textContent`，保留按钮原文案）；全局按钮加 `:hover` 阴影、`:active` 缩放、`:focus-visible` 轮廓；纯 CSS `.spinner` 转圈动画（含 `prefers-reduced-motion` 降级）。所有表单提交按钮（注册 / 登录 / 企业需求 / 技能分析 / 技能自评 / 保存简历 / 提交作答）改为 Loading 态，另覆盖「导出 PDF」「开始一面」。7 个页面引入 `ui.js`。
+- **#10 移动端**：新增 `@media (max-width: 600px)`：`.row` 强制单列、导航 `overflow-x:auto; white-space:nowrap` 且 9 个入口均可横滑、输入框/按钮触控区 ≥44px、容器与卡片留白收紧；`resume.html` 预览 iframe 由写死 `520px` 改为 `60vh / min 320px / max 520px`。
+- **#9 字数统计**：`jobs.html` / `skills.html`（JD `0 / 20000`，不足 30 字提示）、`resume.html`（简介 `0 / 400`）、`interview.html`（作答 `0 / 4000`）右下角显示实时字数；`ui.js` 用 `.field-wrap` + `.char-counter` 实现，不改 textarea 的 id / name / maxlength / 值。
+- **#18 一键启动**：新增根目录 `start_demo.ps1`（UTF-8 BOM，PowerShell 5.1 语法校验通过）：注入/体检演示数据 → 打印并设置 7 个 `$env:` 变量（仅当前进程）→ 启动 uvicorn。默认 `--port 8000`，**端口占用自动向后避让并打印实际地址**；`-Port` 可指定起始端口；修正中文输出编码。
+- **端到端实测**：本机 `8000` 被 VS Code 端口转发占用 → 脚本自动改用 `8001`；`GET /` 200、`POST /api/v1/auth/login`（`demo_teacher`）返回 `code=OK`、`GET /api/v1/usage/export` 200（`row_count=11`），证明环境变量确实指向演示目录；验证后已停止服务，**无残留进程**。
+- **验证（全绿）**：前端安全自检 `Ran 3 tests / OK / 0`（含 10 项静态资源 200 与敏感串扫描）；**E2E `Ran 1 test / OK / 0`**（`q5 三事件齐全 / pdf_bytes=58696 / offline_token_kept=true`），并重生成 `docs/证据/E2E_截图_{登录成功,简历预览,面试完成}.png`；**全量 `Ran 106 tests / OK / 0`**。另用一次性 Playwright 脚本在 375×812 视口实测：导航 `overflowX=auto / whiteSpace=nowrap / 9 个链接`、无横向溢出、`.row` 为 `column`、输入框高度 44px。
+- **文档**：`README.md`（一键启动使用说明）、`CHANGELOG.md`（本节）、`docs/测试与证据登记.md` §17、`docs/待完成事项.md`（批次 2 状态）。
+- **边界**：批次 2 只提升观感与交互，**不产生任何验收证据**；门禁结论不变（四/1 待双端验证、五/3 不通过）。

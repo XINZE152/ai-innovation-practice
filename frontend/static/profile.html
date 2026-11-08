@@ -58,6 +58,7 @@
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
+  <script src="/static/js/ui.js"></script>
   <script>
     (function () {
       'use strict';
@@ -157,10 +158,10 @@
           skills: draft.slice(),
           export_authorized: document.getElementById('export_authorized').checked
         };
-        btn.disabled = true;
+        window.CareerUI.setLoading(btn, true);
         API.showMessage(msg, '保存中…', false);
         API.put('/api/v1/profile/skills', payload).then(function (res) {
-          btn.disabled = false;
+          window.CareerUI.setLoading(btn, false);
           if (res.ok) {
             API.showMessage(msg, '保存成功。', false);
             draft = [];

@@ -128,6 +128,20 @@ python backend/scripts/seed_demo_data.py --data-dir backend/.data/demo --reset
 
 **断网兜底**：所有请求带 8 秒超时；离线 / 断网 / 超时会在页面顶部显示可恢复提示，**保留登录态、不跳登录页**（只有服务端真 401 才会清令牌并跳转）。恢复网络后重新点击即可继续，提示条自动收起。
 
+### 一键启动（推荐现场使用）
+
+```powershell
+# 在项目根目录、已激活 ai-career 环境的 PowerShell 窗口执行
+.\start_demo.ps1
+
+# 若想指定起始端口
+.\start_demo.ps1 -Port 8010
+```
+
+脚本依次完成：① 注入 / 体检演示种子数据；② 打印并设置 7 个演示数据环境变量（**仅当前终端**，不写系统）；③ 启动 uvicorn。默认端口 `8000`，**若被占用会自动向后找空闲端口并打印实际地址**（本机 8000 常被 VS Code 端口转发占用）。按 `Ctrl+C` 停止服务，关闭窗口即丢弃环境变量。
+
+> 若提示「无法加载文件，因为在此系统上禁止运行脚本」，先执行 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` 再运行。
+
 ## 项目状态
 
 已完成（D1–D7）：
