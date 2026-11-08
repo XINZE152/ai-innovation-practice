@@ -6,17 +6,13 @@
 
 ## 文档入口
 
-- [需求基线](docs/需求基线.md)：16 条字面达成判定、Q5 三事件口径与取证节点
-- [项目规则](PROJECT_RULES.md)：v2.0 本项目裁剪版（接口契约、安全与权限、证据契约、测试登记、技术评判）
-- [执行计划](docs/执行计划.md)：D1–D21 排期、D4–D7 门禁逐条判定
-- [决策记录](docs/决策记录.md)：Q1–Q9 与技术选型，含存储、前端栈、排期重排、三事件埋点口径
 - [接口文档](docs/api/)：8 份契约（auth / jobs / skills / profile / resumes / interviews / recommendations / usage），共 19 条路径
-- [测试与证据登记](docs/测试与证据登记.md)：命令原文、stdout、退出码；§9–§13 为 D3–D7 记录
-- [待完成事项](docs/待完成事项.md)：T-01～T-13（外部判据、上线与取证依赖）
-- [部署清单](docs/部署清单.md)：环境变量、生产启动、fail-closed、静态路径、上线检查表
-- [取证操作清单](docs/取证操作清单.md)：首场取证前检查、单人步骤、三件套核对、截图命名
-- [交付物模板](docs/交付物模板/)：测试报告 / 精益画布 / 视频脚本 / PPT 大纲（框架，待填数据）
+- [后端说明](backend/README.md)：目录结构、启动方式、脚本用法
+- [前端说明](frontend/README.md)：页面清单与静态资源约定
+- [变更记录](CHANGELOG.md)：按任务标识记录的开发日志
 - [.env.example](.env.example)：不含真实密钥的配置模板
+
+> 需求基线、执行计划、决策记录、测试与证据登记、待完成事项、取证操作清单、部署清单、交付物模板属**内部过程文档**：仅本地留存，不随本仓库发布（`docs/` 下仅 `docs/api/` 对外）。代码注释中出现的 `docs/决策记录.md` 等引用指向这些本地文档。
 
 ## 技术方案
 
@@ -108,7 +104,7 @@ python backend/scripts/verify_q5_evidence.py --user-id usr_xxx --user-id usr_yyy
 
 - 测试全部使用临时目录，**不写 `backend/.data/`**；本地自测产生的数据不得计入五/3 取证
 - `backend/.data/` 是运行期数据目录，已被 `.gitignore` 忽略；重启/迁移必须保留
-- 接口或状态机有任何改动，先跑全量再提交；证据（命令 + stdout + 退出码）登记到 `docs/测试与证据登记.md`
+- 接口或状态机有任何改动，先跑全量再提交；证据（命令 + stdout + 退出码）登记到内部文档 `docs/测试与证据登记.md`（本地留存，不入库）
 - 不新增数据库 / ORM / 迁移框架；不写附录1 模块（爬虫、题库、画像、标杆库、教师端全班学情、学校端）
 
 ## 项目状态
@@ -125,7 +121,7 @@ python backend/scripts/verify_q5_evidence.py --user-id usr_xxx --user-id usr_yyy
 | D6 | Q5 三事件埋点（register / resume_created / interview_completed）、P3 页面 `resume.html` / `interview.html` |
 | D7 | 取证前风险排查 6 项、取证脚本与操作清单、4 份交付物模板 |
 
-最近一次全量验证：**105 项测试通过 / OpenAPI 19 条路径 / 真实 PDF 1 页 / 前端 10 项资源 200 / 三事件 CSV `q5_three_events_recorded=true`**，退出码均为 0（见 [测试与证据登记](docs/测试与证据登记.md) §13）。
+最近一次全量验证：**105 项测试通过 / OpenAPI 19 条路径 / 真实 PDF 1 页 / 前端 10 项资源 200 / 三事件 CSV `q5_three_events_recorded=true`**，退出码均为 0（详细记录见内部文档 `docs/测试与证据登记.md` §13，本地留存）。
 
 尚未完成（阻断验收，非"后续优化"）：
 
@@ -134,7 +130,7 @@ python backend/scripts/verify_q5_evidence.py --user-id usr_xxx --user-id usr_yyy
 - 五类交付物终稿、答辩排期（T-01）、Q6/Q8 书面判据（T-02/T-09）
 - 附录1 模块、数据库 / ORM / 迁移、浏览器端 E2E 自动化：本期不做
 
-门禁现状（16 条）：功能通过 3 / 功能通过但字面验收待判据 6 / 不通过 6 / 待双端验证 1。逐条判定见 [执行计划](docs/执行计划.md) §1.1。
+门禁现状（16 条）：功能通过 3 / 功能通过但字面验收待判据 6 / 不通过 6 / 待双端验证 1。逐条判定见内部文档 `docs/执行计划.md` §1.1（本地留存）。
 
 ## 团队与范围
 
