@@ -1,0 +1,121 @@
+/* 响应式基础样式（D5-01）：手机单列、电脑两列。零构建、无外部字体/CDN。 */
+:root {
+  --bg: #f5f7fa;
+  --panel: #ffffff;
+  --ink: #1f2733;
+  --muted: #5b6675;
+  --line: #dce2ea;
+  --brand: #2f6fed;
+  --brand-ink: #ffffff;
+  --ok: #1a7f47;
+  --err: #c0392b;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* 顶部导航：手机可横向滚动 */
+.site-header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.nav-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.brand { font-weight: 700; font-size: 16px; color: var(--ink); text-decoration: none; margin-right: 8px; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.site-nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 2px; }
+.site-nav a:hover, .site-nav a.active { color: var(--brand); }
+.site-nav span.dim { color: var(--muted); font-size: 14px; padding: 4px 2px; cursor: default; }
+#nav-user { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.nav-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-btn { border: 0; background: none; color: var(--brand); cursor: pointer; font-size: 13px; padding: 0; }
+
+/* 主体：手机单列，>=760px 两列 */
+.container { max-width: 960px; margin: 0 auto; padding: 18px 14px 48px; }
+.page-title { font-size: 20px; margin: 0 0 4px; }
+.page-sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 760px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+  .grid .span-2 { grid-column: 1 / -1; }
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+.card h2 { font-size: 16px; margin: 0 0 12px; }
+.card h3 { font-size: 14px; margin: 14px 0 8px; }
+
+label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+input, textarea, select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+  background: #fff;
+  color: var(--ink);
+}
+textarea { min-height: 92px; resize: vertical; }
+input:focus, textarea:focus, select:focus { outline: 2px solid rgba(47, 111, 237, .25); border-color: var(--brand); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row > * { flex: 1 1 160px; }
+
+button.primary {
+  margin-top: 14px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  border: 0;
+  border-radius: 6px;
+  padding: 10px 18px;
+  font-size: 14px;
+  cursor: pointer;
+}
+button.primary:disabled { opacity: .6; cursor: not-allowed; }
+button.ghost {
+  background: #fff; color: var(--brand); border: 1px solid var(--brand);
+  border-radius: 6px; padding: 7px 12px; font-size: 13px; cursor: pointer;
+}
+
+.msg { min-height: 20px; font-size: 13px; margin-top: 10px; word-break: break-word; }
+.msg-error { color: var(--err); }
+.msg-ok { color: var(--ok); }
+
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { border-top: 1px solid var(--line); padding: 10px 0; font-size: 14px; }
+.list li:first-child { border-top: 0; }
+.tag { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 1px 7px; margin: 2px 4px 2px 0; font-size: 12px; color: var(--muted); }
+.muted { color: var(--muted); font-size: 13px; }
+.dim { opacity: .55; }
+
+/* 首页引导卡 */
+.hero { background: linear-gradient(135deg, #eaf1ff, #f7fbff); border: 1px solid var(--line); border-radius: 10px; padding: 22px; margin-bottom: 18px; }
+.hero h1 { font-size: 22px; margin: 0 0 8px; }
+.hero p { color: var(--muted); margin: 0 0 14px; }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (min-width: 760px) { .quick { grid-template-columns: repeat(4, 1fr); } }
+.quick a { display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px; text-decoration: none; color: var(--ink); font-size: 14px; text-align: center; }
+.quick a:hover { border-color: var(--brand); color: var(--brand); }
+.notice { font-size: 12px; color: var(--muted); margin-top: 16px; }

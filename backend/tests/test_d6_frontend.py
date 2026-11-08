@@ -1,0 +1,124 @@
+"""D6-01：P3 前端页面与静态资源回归（真实 httpx + ASGI，不做浏览器端 E2E）。
+
+覆盖任务三.6 的最小测试集：
+- `/resume.html` 200 且包含关键元素标识（表单 / iframe 预览 / PDF 结果区）；
+- `/interview.html` 200 且包含关键元素标识（状态、当前问题、录音授权、Mock 标注）；
+- 前端静态资源 10 项全部 200（`GET /` 与 4 个静态文件 + 6 个页面）；
+- 安全自检：无 localStorage、无用 innerHTML 拼接、无硬编码密钥。
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+import secrets
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import httpx
+
+from app.config import Settings
+from app.main import create_app
+
+STATIC_DIR = Path(__file__).resolve().parents[2] / "frontend" / "static"
+
+
+class D6FrontendTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        data = Path(self._tmp.name)
+        settings = Settings(
+            session_secret=secrets.token_hex(32),
+            llm_api_key=secrets.token_hex(16),
+            pbkdf2_iterations=1_000,
+            users_file=str(data / "users.json"),
+            jobs_file=str(data / "jobs.json"),
+            profile_file=str(data / "profile.json"),
+            resumes_file=str(data / "resumes.json"),
+            interviews_file=str(data / "interviews.json"),
+            audio_temp_dir=str(data / "audio_tmp"),
+            usage_events_file=str(data / "usage_events.json"),
+        )
+        self.app = create_app(settings)
+
+    def _client(self):
+        return httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=self.app),
+            base_url="http://testserver",
+        )
+
+    # 1. P3 两个页面 200 + 关键元素
+    def test_01_p3_pages_have_key_elements(self) -> None:
+        async def scenario():
+            async with self._client() as client:
+                resume = await client.get("/resume.html")
+                self.assertEqual(resume.status_code, 200, resume.text[:200])
+                for marker in ('id="resume-form"', 'id="resume-preview"',
+                               'id="pdf-result"', 'id="resume-id"', 'srcdoc'):
+                    self.assertIn(marker, resume.text, f"resume.html 缺少 {marker}")
+
+                interview = await client.get("/interview.html")
+                self.assertEqual(interview.status_code, 200, interview.text[:200])
+                for marker in ('id="interview-state"', 'id="interview-round"',
+                               'id="next-question"', 'id="audio-consent"',
+                               'id="mock-warning"', '需人工核对'):
+                    self.assertIn(marker, interview.text,
+                                  f"interview.html 缺少 {marker}")
+                return {"resume.html": 200, "interview.html": 200,
+                        "mock_notice": "需人工核对" in interview.text}
+
+        print("D6 P3 pages:", asyncio.run(scenario()))
+
+    # 2. 前端静态资源 10 项全部 200
+    def test_02_static_regression_ten_assets(self) -> None:
+        assets = ["/", "/static/js/api.js", "/static/css/app.css",
+                  "/register.html", "/login.html", "/jobs.html", "/skills.html",
+                  "/profile.html", "/resume.html", "/interview.html"]
+
+        async def scenario():
+            result = {}
+            async with self._client() as client:
+                for path in assets:
+                    resp = await client.get(path)
+                    result[path] = resp.status_code
+                    self.assertEqual(resp.status_code, 200,
+                                     f"{path} 返回 {resp.status_code}")
+            return result
+
+        result = asyncio.run(scenario())
+        self.assertEqual(len(result), 10)
+        print("D6 frontend static:", result)
+
+    # 3. 安全自检（3.1 / 3.2 / 3.3）
+    def test_03_frontend_security_selfcheck(self) -> None:
+        pages = sorted(STATIC_DIR.glob("*.html"))
+        scripts = sorted(STATIC_DIR.glob("js/*.js"))
+        css = sorted(STATIC_DIR.glob("css/*.css"))
+        files = pages + scripts + css
+        self.assertGreaterEqual(len(pages), 9, "页面数少于预期")
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            # 只禁止**实际访问** localStorage；注释里「不写 localStorage」不算违规
+            self.assertIsNone(
+                re.search(r"localStorage\s*[.\[]", text),
+                f"{path.name} 实际访问了 localStorage",
+            )
+            # 只禁止**赋值**用法；注释里说明「不用 innerHTML」不算违规
+            self.assertIsNone(
+                re.search(r"\.innerHTML\s*=", text),
+                f"{path.name} 使用 .innerHTML 赋值拼接内容",
+            )
+            self.assertNotIn("YOUR_", text, f"{path.name} 出现占位密钥")
+            self.assertNotIn("sk-", text, f"{path.name} 形似硬编码密钥")
+        # 令牌仅由 api.js 通过 sessionStorage 管理
+        api_js = (STATIC_DIR / "js" / "api.js").read_text(encoding="utf-8")
+        self.assertIn("sessionStorage", api_js)
+        self.assertIn("Bearer ", api_js)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

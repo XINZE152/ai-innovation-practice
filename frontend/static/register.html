@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>注册 - 职业发展助手</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="/">职业发展助手</a>
+      <nav class="site-nav">
+        <a href="/">首页</a><a href="/register.html" class="active">注册</a>
+        <a href="/login.html">登录</a><a href="/jobs.html">企业需求</a>
+      </nav>
+      <div id="nav-user"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">注册</h1>
+    <p class="page-sub">对接 POST /api/v1/auth/register；注册成功后请前往登录页。</p>
+    <div class="grid">
+      <section class="card">
+        <h2>创建账号</h2>
+        <form id="register-form" autocomplete="off">
+          <label for="account">账号</label>
+          <input id="account" name="account" type="text" maxlength="64" required>
+          <label for="password">密码（至少 8 位，含字母与数字）</label>
+          <input id="password" name="password" type="password" maxlength="128" required>
+          <label for="display_name">显示名称</label>
+          <input id="display_name" name="display_name" type="text" maxlength="64" required>
+          <label for="role">角色</label>
+          <select id="role" name="role">
+            <option value="student">学生</option>
+            <option value="teacher">教师</option>
+            <option value="alumnus">校友</option>
+          </select>
+          <label for="email">邮箱（可选）</label>
+          <input id="email" name="email" type="email" maxlength="128">
+          <button class="primary" type="submit" id="submit-btn">注册</button>
+          <div class="msg" id="msg"></div>
+        </form>
+      </section>
+      <section class="card">
+        <h2>说明</h2>
+        <p class="muted">账号与显示名称将用于简历与推荐。「每个师生」的注册范围仍待项目负责人 / 评审方确认（Q6），当前为通用注册。</p>
+        <p class="muted">已有账号？<a href="/login.html">前往登录</a></p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var API = window.CareerAPI, Auth = window.CareerAuth;
+      document.addEventListener('DOMContentLoaded', function () { Auth.initNav(false); });
+      document.getElementById('register-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var msg = document.getElementById('msg');
+        var btn = document.getElementById('submit-btn');
+        var payload = {
+          account: document.getElementById('account').value.trim(),
+          password: document.getElementById('password').value,
+          display_name: document.getElementById('display_name').value.trim(),
+          role: document.getElementById('role').value
+        };
+        var email = document.getElementById('email').value.trim();
+        if (email) { payload.email = email; }
+        btn.disabled = true;
+        API.showMessage(msg, '提交中…', false);
+        Auth.register(payload).then(function (res) {
+          btn.disabled = false;
+          if (res.ok) {
+            API.showMessage(msg, '注册成功，请前往登录页。', false);
+            document.getElementById('register-form').reset();
+          } else {
+            API.showMessage(msg, '注册失败：' + (res.message || res.code), true);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

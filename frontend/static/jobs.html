@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>企业需求 - 职业发展助手</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="/">职业发展助手</a>
+      <nav class="site-nav">
+        <a href="/">首页</a><a href="/register.html">注册</a><a href="/login.html">登录</a>
+        <a href="/jobs.html" class="active">企业需求</a>
+        <a href="/skills.html">技能分析</a><a href="/profile.html">技能自评</a>
+      </nav>
+      <div id="nav-user"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">企业人才需求</h1>
+    <p class="page-sub">对接 POST /api/v1/jobs 与 GET /api/v1/jobs/mine。老师、在校生、校友均可录入。</p>
+    <div class="grid">
+      <section class="card">
+        <h2>录入需求</h2>
+        <form id="job-form" autocomplete="off">
+          <label for="company_name">企业名称</label>
+          <input id="company_name" name="company_name" type="text" maxlength="100" required>
+          <label for="position_name">岗位名称</label>
+          <input id="position_name" name="position_name" type="text" maxlength="100" required>
+          <label for="jd_text">岗位描述（JD，不少于 30 字）</label>
+          <textarea id="jd_text" name="jd_text" maxlength="20000" required></textarea>
+          <label for="internship_period">可实习时间段（可选）</label>
+          <input id="internship_period" name="internship_period" type="text" maxlength="100" placeholder="例如 2027-03-01 至 2027-06-30">
+          <button class="primary" type="submit" id="submit-btn">提交</button>
+          <div class="msg" id="msg"></div>
+        </form>
+        <p class="muted">「可实习时间段」是二/7「时间要求」的临时口径，判据待评审方确认（Q8）。</p>
+      </section>
+
+      <section class="card">
+        <h2>我录入的需求</h2>
+        <button class="ghost" type="button" id="refresh-btn">刷新列表</button>
+        <div class="msg" id="list-msg"></div>
+        <ul class="list" id="job-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var API = window.CareerAPI, Auth = window.CareerAuth;
+
+      function renderJobs(items) {
+        var ul = document.getElementById('job-list');
+        ul.textContent = '';
+        if (!items || !items.length) {
+          var li = document.createElement('li');
+          li.className = 'muted';
+          li.textContent = '暂无录入记录。';
+          ul.appendChild(li);
+          return;
+        }
+        items.forEach(function (job) {
+          var li = document.createElement('li');
+          var title = document.createElement('strong');
+          title.textContent = String(job.company_name || '') + ' · ' + String(job.position_name || '');
+          li.appendChild(title);
+          var meta = document.createElement('div');
+          meta.className = 'muted';
+          meta.textContent = '岗位 ID：' + String(job.job_id || '') +
+            ' ｜ 录入角色：' + String(job.creator_role || '') +
+            ' ｜ 时间：' + String(job.internship_period || '未提供');
+          li.appendChild(meta);
+          var jd = document.createElement('div');
+          jd.className = 'muted';
+          // JD 原文可能很长，截断显示；全部用 textContent，不用 innerHTML
+          var text = String(job.jd_text || '');
+          jd.textContent = text.length > 120 ? text.slice(0, 120) + '…' : text;
+          li.appendChild(jd);
+          ul.appendChild(li);
+        });
+      }
+
+      function loadJobs() {
+        var msg = document.getElementById('list-msg');
+        API.get('/api/v1/jobs/mine').then(function (res) {
+          if (res.ok) {
+            renderJobs(res.data.items || []);
+            API.showMessage(msg, '共 ' + (res.data.total || 0) + ' 条', false);
+          } else {
+            API.showMessage(msg, '加载失败：' + (res.message || res.code), true);
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        Auth.initNav(true);
+        loadJobs();
+      });
+      document.getElementById('refresh-btn').addEventListener('click', loadJobs);
+      document.getElementById('job-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var msg = document.getElementById('msg');
+        var btn = document.getElementById('submit-btn');
+        var payload = {
+          company_name: document.getElementById('company_name').value.trim(),
+          position_name: document.getElementById('position_name').value.trim(),
+          jd_text: document.getElementById('jd_text').value.trim()
+        };
+        var period = document.getElementById('internship_period').value.trim();
+        if (period) { payload.internship_period = period; }
+        btn.disabled = true;
+        API.showMessage(msg, '提交中…', false);
+        API.post('/api/v1/jobs', payload).then(function (res) {
+          btn.disabled = false;
+          if (res.ok) {
+            API.showMessage(msg, '录入成功。', false);
+            document.getElementById('job-form').reset();
+            loadJobs();
+          } else {
+            API.showMessage(msg, '录入失败：' + (res.message || res.code), true);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

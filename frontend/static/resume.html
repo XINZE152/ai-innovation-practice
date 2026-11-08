@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 简历 - 职业发展助手</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="/">职业发展助手</a>
+      <nav class="site-nav">
+        <a href="/">首页</a><a href="/me.html">我的</a>
+        <a href="/jobs.html">企业需求</a><a href="/skills.html">技能分析</a>
+        <a href="/profile.html">技能自评</a>
+        <a href="/resume.html" class="active">AI 简历</a>
+        <a href="/interview.html">模拟面试</a>
+      </nav>
+      <div id="nav-user"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">AI 简历（A4 单页）</h1>
+    <p class="page-sub">
+      对接 POST / GET / PUT /api/v1/resumes、GET /api/v1/resumes/{id}/html、POST /api/v1/resumes/{id}/pdf。
+      固定 A4 模板，服务端实测页数须 ≤ 1.5 页。
+    </p>
+
+    <div class="grid">
+      <section class="card">
+        <h2>简历内容</h2>
+        <form id="resume-form" autocomplete="off">
+          <label for="resume-id">已有简历 ID（可选，用于载入 / 编辑）</label>
+          <div class="row">
+            <input id="resume-id" type="text" maxlength="32" placeholder="res_xxxxxxxxxxxxxxxx">
+            <button class="ghost" type="button" id="load-btn">载入</button>
+          </div>
+
+          <label for="title">简历标题</label>
+          <input id="title" type="text" maxlength="80" placeholder="例如 张三 - AI 算法实习生">
+
+          <label for="summary">个人简介</label>
+          <textarea id="summary" maxlength="400" placeholder="一句话说明专业背景、方向与代表成果"></textarea>
+
+          <label for="skill-input">技能标签（逐个添加）</label>
+          <div class="row">
+            <input id="skill-input" type="text" maxlength="64" placeholder="例如 Python">
+            <button class="ghost" type="button" id="add-skill-btn">加入技能</button>
+          </div>
+          <ul class="list" id="skill-list"></ul>
+
+          <h3>项目经历</h3>
+          <div class="row">
+            <button class="ghost" type="button" id="add-project-btn">新增项目</button>
+          </div>
+          <div id="project-list"></div>
+
+          <label for="education">教育经历</label>
+          <input id="education" type="text" maxlength="120" placeholder="例如 中国计量大学 人工智能 本科 2023-2027">
+
+          <button class="primary" type="submit" id="save-btn">保存简历</button>
+          <div class="msg" id="msg"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>预览与导出</h2>
+        <p class="muted">预览使用服务端模板渲染结果，放入 iframe 的 srcdoc，不经宿主页 innerHTML。</p>
+        <div class="row">
+          <button class="ghost" type="button" id="preview-btn">刷新预览</button>
+          <button class="ghost" type="button" id="pdf-btn">导出 PDF</button>
+        </div>
+        <div class="msg" id="pdf-result"></div>
+        <iframe id="resume-preview" title="简历预览"
+                style="width:100%;height:520px;border:1px solid #dce2ea;border-radius:6px;background:#fff;margin-top:10px"></iframe>
+        <p class="muted" id="page-info">尚未生成预览。</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var API = window.CareerAPI, Auth = window.CareerAuth;
+      var skills = [];
+      var projects = [];
+      var currentId = '';
+
+      var msgEl = document.getElementById('msg');
+      var pdfMsgEl = document.getElementById('pdf-result');
+      var pageInfoEl = document.getElementById('page-info');
+      var frame = document.getElementById('resume-preview');
+
+      function renderSkills() {
+        var ul = document.getElementById('skill-list');
+        ul.textContent = '';
+        skills.forEach(function (name, index) {
+          var li = document.createElement('li');
+          var span = document.createElement('span');
+          span.className = 'tag';
+          span.textContent = name;              // 用户输入一律 textContent
+          li.appendChild(span);
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'link-btn';
+          rm.textContent = '移除';
+          rm.addEventListener('click', function () {
+            skills.splice(index, 1);
+            renderSkills();
+          });
+          li.appendChild(rm);
+          ul.appendChild(li);
+        });
+      }
+
+      function renderProjects() {
+        var box = document.getElementById('project-list');
+        box.textContent = '';
+        projects.forEach(function (item, index) {
+          var wrap = document.createElement('div');
+          wrap.style.marginBottom = '10px';
+
+          var titleLabel = document.createElement('label');
+          titleLabel.textContent = '项目名称';
+          wrap.appendChild(titleLabel);
+          var titleInput = document.createElement('input');
+          titleInput.type = 'text';
+          titleInput.maxLength = 80;
+          titleInput.value = item.title || '';
+          titleInput.addEventListener('input', function () {
+            projects[index].title = titleInput.value;
+          });
+          wrap.appendChild(titleInput);
+
+          var descLabel = document.createElement('label');
+          descLabel.textContent = '项目描述';
+          wrap.appendChild(descLabel);
+          var descInput = document.createElement('textarea');
+          descInput.maxLength = 300;
+          descInput.value = item.description || '';
+          descInput.addEventListener('input', function () {
+            projects[index].description = descInput.value;
+          });
+          wrap.appendChild(descInput);
+
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'link-btn';
+          rm.textContent = '删除该项目';
+          rm.addEventListener('click', function () {
+            projects.splice(index, 1);
+            renderProjects();
+          });
+          wrap.appendChild(rm);
+          box.appendChild(wrap);
+        });
+      }
+
+      function payload() {
+        var data = {
+          title: document.getElementById('title').value.trim(),
+          summary: document.getElementById('summary').value.trim(),
+          skills: skills.slice(),
+          projects: projects.map(function (item) {
+            return {title: (item.title || '').trim(), description: (item.description || '').trim()};
+          }),
+          education: document.getElementById('education').value.trim()
+        };
+        return data;
+      }
+
+      function fillForm(resume) {
+        document.getElementById('title').value = resume.title || '';
+        document.getElementById('summary').value = resume.summary || '';
+        document.getElementById('education').value = resume.education || '';
+        skills = (resume.skills || []).slice();
+        projects = (resume.projects || []).map(function (item) {
+          return {title: item.title || '', description: item.description || ''};
+        });
+        currentId = resume.resume_id || '';
+        document.getElementById('resume-id').value = currentId;
+        renderSkills();
+        renderProjects();
+      }
+
+      function handleError(res, target) {
+        // 服务端已把 E_RESUME_TOO_LONG 的 message 写成「预计 x 页，超过上限，请精简」
+        var text = res.message || res.code || '请求失败';
+        if (res.code === 'E_RESUME_TOO_LONG') {
+          text = '内容超出 A4 1.5 页上限：' + text;
+        }
+        API.showMessage(target, text, true);
+      }
+
+      function loadResume() {
+        var id = document.getElementById('resume-id').value.trim();
+        if (!id) { API.showMessage(msgEl, '请填写简历 ID', true); return; }
+        API.get('/api/v1/resumes/' + encodeURIComponent(id)).then(function (res) {
+          if (!res.ok) { handleError(res, msgEl); return; }
+          fillForm(res.data.resume);
+          API.showMessage(msgEl, '已载入，可编辑后保存。', false);
+          pageInfoEl.textContent = '服务端估算页数：' + res.data.estimated_pages;
+          refreshPreview();
+        });
+      }
+
+      function refreshPreview() {
+        if (!currentId) { API.showMessage(pdfMsgEl, '请先保存简历再预览', true); return; }
+        API.get('/api/v1/resumes/' + encodeURIComponent(currentId) + '/html')
+          .then(function (res) {
+            if (!res.ok) { handleError(res, pdfMsgEl); return; }
+            // 服务端模板已对用户输入做过 HTML 转义；用 srcdoc 隔离，不写入宿主页
+            frame.srcdoc = res.data.html || '';
+            pageInfoEl.textContent = '模板：' + (res.data.template || '')
+              + ' ｜ 估算页数：' + res.data.estimated_pages;
+          });
+      }
+
+      function save() {
+        var btn = document.getElementById('save-btn');
+        var data = payload();
+        if (!data.title) { API.showMessage(msgEl, '请填写简历标题', true); return; }
+        if (!data.summary) { API.showMessage(msgEl, '请填写个人简介', true); return; }
+        btn.disabled = true;
+        API.showMessage(msgEl, '保存中…', false);
+        var req = currentId
+          ? API.put('/api/v1/resumes/' + encodeURIComponent(currentId), data)
+          : API.post('/api/v1/resumes', data);
+        req.then(function (res) {
+          btn.disabled = false;
+          if (!res.ok) { handleError(res, msgEl); return; }
+          currentId = res.data.resume.resume_id;
+          document.getElementById('resume-id').value = currentId;
+          API.showMessage(msgEl, '保存成功，简历 ID：' + currentId
+            + '（估算 ' + res.data.estimated_pages + ' 页）', false);
+          refreshPreview();
+        });
+      }
+
+      function exportPdf() {
+        if (!currentId) { API.showMessage(pdfMsgEl, '请先保存简历再导出', true); return; }
+        API.showMessage(pdfMsgEl, '正在渲染 PDF…', false);
+        API.post('/api/v1/resumes/' + encodeURIComponent(currentId) + '/pdf')
+          .then(function (res) {
+            if (!res.ok) { handleError(res, pdfMsgEl); return; }
+            var data = res.data;
+            var binary = atob(data.content_base64 || '');
+            var bytes = new Uint8Array(binary.length);
+            for (var i = 0; i < binary.length; i += 1) { bytes[i] = binary.charCodeAt(i); }
+            var blob = new Blob([bytes], {type: 'application/pdf'});
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = (currentId || 'resume') + '.pdf';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            API.showMessage(pdfMsgEl, '已导出：实测 ' + data.pdf_pages + ' 页 / 上限 '
+              + data.page_limit + ' 页，' + data.bytes + ' 字节，引擎 ' + data.engine, false);
+            pageInfoEl.textContent = 'PDF 实测页数：' + data.pdf_pages
+              + '（上限 ' + data.page_limit + '）';
+          });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        Auth.initNav(true);
+        renderSkills();
+        renderProjects();
+      });
+      document.getElementById('add-skill-btn').addEventListener('click', function () {
+        var input = document.getElementById('skill-input');
+        var name = input.value.trim();
+        if (!name) { API.showMessage(msgEl, '请输入技能名称', true); return; }
+        if (skills.some(function (x) { return x.toLowerCase() === name.toLowerCase(); })) {
+          API.showMessage(msgEl, '该技能已在列表中', true); return;
+        }
+        if (skills.length >= 20) { API.showMessage(msgEl, '技能最多 20 项', true); return; }
+        skills.push(name);
+        input.value = '';
+        renderSkills();
+      });
+      document.getElementById('add-project-btn').addEventListener('click', function () {
+        if (projects.length >= 8) { API.showMessage(msgEl, '项目最多 8 项', true); return; }
+        projects.push({title: '', description: ''});
+        renderProjects();
+      });
+      document.getElementById('load-btn').addEventListener('click', loadResume);
+      document.getElementById('preview-btn').addEventListener('click', refreshPreview);
+      document.getElementById('pdf-btn').addEventListener('click', exportPdf);
+      document.getElementById('resume-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        save();
+      });
+    })();
+  </script>
+</body>
+</html>

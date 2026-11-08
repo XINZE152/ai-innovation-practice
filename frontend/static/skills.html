@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>岗位技能分析 - 职业发展助手</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="/">职业发展助手</a>
+      <nav class="site-nav">
+        <a href="/">首页</a><a href="/me.html">我的</a>
+        <a href="/jobs.html">企业需求</a><a href="/skills.html" class="active">技能分析</a>
+        <a href="/profile.html">技能自评</a>
+      </nav>
+      <div id="nav-user"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">岗位技能分析</h1>
+    <p class="page-sub">对接 POST /api/v1/skills/analyze。粘贴 JD 原文，AI 分析出需掌握的技能。</p>
+    <div class="grid">
+      <section class="card">
+        <h2>JD 分析</h2>
+        <form id="skill-form" autocomplete="off">
+          <label for="jd_text">岗位描述（不少于 30 字）</label>
+          <textarea id="jd_text" name="jd_text" maxlength="20000" required></textarea>
+          <label for="job_id">关联岗位 ID（可选）</label>
+          <input id="job_id" name="job_id" type="text" maxlength="32" placeholder="job_ 开头 16 位十六进制">
+          <button class="primary" type="submit" id="submit-btn">分析</button>
+          <div class="msg" id="msg"></div>
+        </form>
+        <p class="muted">本期为离线关键词兜底（degraded=true），结果仅供演示、待人工复核；AI 输出质量阈值待评审方确认（Q8）。</p>
+      </section>
+
+      <section class="card">
+        <h2>分析结果</h2>
+        <div class="msg" id="result-msg"></div>
+        <ul class="list" id="skill-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var API = window.CareerAPI, Auth = window.CareerAuth;
+      document.addEventListener('DOMContentLoaded', function () { Auth.initNav(true); });
+      document.getElementById('skill-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var msg = document.getElementById('msg');
+        var btn = document.getElementById('submit-btn');
+        var payload = { jd_text: document.getElementById('jd_text').value.trim() };
+        var jobId = document.getElementById('job_id').value.trim();
+        if (jobId) { payload.job_id = jobId; }
+        btn.disabled = true;
+        API.showMessage(msg, '分析中…', false);
+        API.post('/api/v1/skills/analyze', payload).then(function (res) {
+          btn.disabled = false;
+          var ul = document.getElementById('skill-list');
+          ul.textContent = '';
+          if (!res.ok) {
+            API.showMessage(msg, '分析失败：' + (res.message || res.code), true);
+            return;
+          }
+          API.showMessage(msg, '完成', false);
+          var skills = res.data.skills || [];
+          API.showMessage(document.getElementById('result-msg'),
+            '共 ' + (res.data.count || 0) + ' 条技能标签' +
+            (res.data.pending_review ? '（待人工复核）' : ''), false);
+          skills.forEach(function (item) {
+            var li = document.createElement('li');
+            var name = document.createElement('span');
+            name.className = 'tag';
+            name.textContent = String(item.name || '');
+            li.appendChild(name);
+            var conf = document.createElement('span');
+            conf.className = 'muted';
+            conf.textContent = ' 置信度 ' + String(item.confidence) + ' ｜ 来源 ' + String(item.source || '');
+            li.appendChild(conf);
+            ul.appendChild(li);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

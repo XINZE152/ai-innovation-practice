@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>技能自评 - 职业发展助手</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="/">职业发展助手</a>
+      <nav class="site-nav">
+        <a href="/">首页</a><a href="/me.html">我的</a>
+        <a href="/jobs.html">企业需求</a><a href="/skills.html">技能分析</a>
+        <a href="/profile.html" class="active">技能自评</a>
+      </nav>
+      <div id="nav-user"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">技能自评</h1>
+    <p class="page-sub">对接 PUT / GET /api/v1/profile/skills。熟练度 0–4 级；本期只支持自评来源。</p>
+    <div class="grid">
+      <section class="card">
+        <h2>保存自评（整表覆盖）</h2>
+        <form id="profile-form" autocomplete="off">
+          <label for="skill_name">技能标签</label>
+          <input id="skill_name" type="text" maxlength="64" placeholder="例如 Python">
+          <label for="level">熟练度（0–4）</label>
+          <select id="level">
+            <option value="0">0 了解</option><option value="1">1 入门</option>
+            <option value="2" selected>2 熟悉</option><option value="3">3 熟练</option>
+            <option value="4">4 精通</option>
+          </select>
+          <button class="ghost" type="button" id="add-btn" style="margin-top:10px">加入列表</button>
+          <ul class="list" id="draft-list"></ul>
+          <label>
+            <input id="export_authorized" type="checkbox" style="width:auto">
+            允许向企业导出本人简历（默认关闭）
+          </label>
+          <p class="muted">导出授权默认为 false；老师批量下载时逐份校验，未授权不打包。</p>
+          <button class="primary" type="submit" id="submit-btn">保存自评</button>
+          <div class="msg" id="msg"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>当前自评</h2>
+        <button class="ghost" type="button" id="refresh-btn">刷新</button>
+        <div class="msg" id="list-msg"></div>
+        <ul class="list" id="skill-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var API = window.CareerAPI, Auth = window.CareerAuth;
+      var draft = [];
+
+      function renderDraft() {
+        var ul = document.getElementById('draft-list');
+        ul.textContent = '';
+        draft.forEach(function (item, index) {
+          var li = document.createElement('li');
+          var span = document.createElement('span');
+          span.className = 'tag';
+          span.textContent = item.skill_name + ' (Lv.' + item.level + ')';
+          li.appendChild(span);
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'link-btn';
+          rm.textContent = '移除';
+          rm.addEventListener('click', function () {
+            draft.splice(index, 1);
+            renderDraft();
+          });
+          li.appendChild(rm);
+          ul.appendChild(li);
+        });
+      }
+
+      function loadProfile() {
+        API.get('/api/v1/profile/skills').then(function (res) {
+          var ul = document.getElementById('skill-list');
+          ul.textContent = '';
+          if (!res.ok) {
+            API.showMessage(document.getElementById('list-msg'),
+              '加载失败：' + (res.message || res.code), true);
+            return;
+          }
+          var skills = res.data.skills || [];
+          API.showMessage(document.getElementById('list-msg'),
+            '共 ' + (res.data.total || 0) + ' 条；导出授权：' +
+            (res.data.export_authorized ? '已开启' : '未开启'), false);
+          document.getElementById('export_authorized').checked = !!res.data.export_authorized;
+          if (!skills.length) {
+            var li = document.createElement('li');
+            li.className = 'muted';
+            li.textContent = '暂无自评记录。';
+            ul.appendChild(li);
+            return;
+          }
+          skills.forEach(function (item) {
+            var li = document.createElement('li');
+            var span = document.createElement('span');
+            span.className = 'tag';
+            span.textContent = String(item.skill_name || '');
+            li.appendChild(span);
+            var lv = document.createElement('span');
+            lv.className = 'muted';
+            lv.textContent = ' Lv.' + String(item.level) + ' ｜ ' + String(item.source || '');
+            li.appendChild(lv);
+            ul.appendChild(li);
+          });
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        Auth.initNav(true);
+        loadProfile();
+      });
+      document.getElementById('refresh-btn').addEventListener('click', loadProfile);
+      document.getElementById('add-btn').addEventListener('click', function () {
+        var nameEl = document.getElementById('skill_name');
+        var name = nameEl.value.trim();
+        var level = parseInt(document.getElementById('level').value, 10);
+        var msg = document.getElementById('msg');
+        if (!name) { API.showMessage(msg, '请输入技能标签', true); return; }
+        if (draft.some(function (x) { return x.skill_name.toLowerCase() === name.toLowerCase(); })) {
+          API.showMessage(msg, '该技能已在列表中', true); return;
+        }
+        draft.push({ skill_name: name, level: level, source: 'self_assessment' });
+        nameEl.value = '';
+        API.showMessage(msg, '已加入：' + name, false);
+        renderDraft();
+      });
+      document.getElementById('profile-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var msg = document.getElementById('msg');
+        var btn = document.getElementById('submit-btn');
+        var payload = {
+          skills: draft.slice(),
+          export_authorized: document.getElementById('export_authorized').checked
+        };
+        btn.disabled = true;
+        API.showMessage(msg, '保存中…', false);
+        API.put('/api/v1/profile/skills', payload).then(function (res) {
+          btn.disabled = false;
+          if (res.ok) {
+            API.showMessage(msg, '保存成功。', false);
+            draft = [];
+            renderDraft();
+            loadProfile();
+          } else {
+            API.showMessage(msg, '保存失败：' + (res.message || res.code), true);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# 后端依赖（D1 定案 FastAPI；任务标识 D1-01 / D3-01）
+# 对应 docs/决策记录.md §6.2「新增依赖及理由」、§8.2「PDF 引擎二选一」
+# （PROJECT_RULES.md 2.4 第 3 条）
+# 安装：python -m pip install -r backend/requirements.txt
+# D3 实测：默认源与清华镜像不可达，**阿里镜像可用**（退出码 0），依赖已就绪。
+#   若默认源失败，用：-i https://mirrors.aliyun.com/pypi/simple/
+# 真实凭证不写在此文件，见根目录 .env.example（由用户填写 .env）。
+
+fastapi>=0.115,<1
+pydantic>=2,<3
+uvicorn>=0.30,<1
+python-multipart>=0.0.9,<1     # D3：音频上传 multipart/form-data
+
+# D3 二/5 PDF 导出：选定 Playwright（Chromium）
+# WeasyPrint 本机缺 GTK 原生库（libgobject-2.0-0）无法加载，已否决，理由见决策记录 §8.2
+playwright>=1.47,<2
+# 安装浏览器（首次，约 320 MiB）：python -m playwright install chromium
+
+# 测试（仅开发与验收环境）
+pytest>=8,<10
+httpx>=0.27,<1

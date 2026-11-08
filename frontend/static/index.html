@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 赋能职业发展和面试指导</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="/">职业发展助手</a>
+      <nav class="site-nav" id="site-nav">
+        <a href="/" class="active">首页</a>
+        <a href="/register.html">注册</a>
+        <a href="/login.html">登录</a>
+        <a href="/me.html">我的</a>
+        <a href="/jobs.html">企业需求</a>
+        <a href="/skills.html">技能分析</a>
+        <a href="/profile.html">技能自评</a>
+        <a href="/resume.html">AI 简历</a>
+        <a href="/interview.html">模拟面试</a>
+      </nav>
+      <div id="nav-user"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>AI 赋能职业发展和面试指导</h1>
+      <p>录入企业人才需求、AI 分析岗位技能、生成 A4 单页简历、语音模拟面试、人岗推荐与批量下载。</p>
+      <div class="quick">
+        <a href="/register.html">注册账号</a>
+        <a href="/jobs.html">录入企业需求</a>
+        <a href="/skills.html">分析岗位技能</a>
+        <a href="/profile.html">填写技能自评</a>
+        <a href="/resume.html">生成 AI 简历</a>
+        <a href="/interview.html">语音模拟面试</a>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>给大一大二同学</h2>
+        <p class="muted">从现在开始记录技能、了解企业真实需求，逐步找到自己的目标岗位与成长方向。先做一次技能自评，再用岗位分析看看还缺什么。</p>
+      </section>
+      <section class="card">
+        <h2>使用流程</h2>
+        <p class="muted">注册 → 登录 → 录入 / 查看企业需求 → 技能自评 → 生成简历 → 语音模拟面试。老师可按岗位推荐学生并批量下载已授权的定制简历。</p>
+      </section>
+    </div>
+
+    <p class="notice">提示：AI 简历与模拟面试页面已上线（D6）；语音面试当前使用 Mock Provider，转写结果需人工核对，不作为真实面试结论。本页在电脑与手机浏览器均可使用。所有数据仅用于本课程项目演示。</p>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.CareerAuth) { window.CareerAuth.initNav(false); }
+    });
+  </script>
+</body>
+</html>

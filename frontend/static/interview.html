@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>模拟面试 - 职业发展助手</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="/">职业发展助手</a>
+      <nav class="site-nav">
+        <a href="/">首页</a><a href="/me.html">我的</a>
+        <a href="/jobs.html">企业需求</a><a href="/skills.html">技能分析</a>
+        <a href="/profile.html">技能自评</a>
+        <a href="/resume.html">AI 简历</a>
+        <a href="/interview.html" class="active">模拟面试</a>
+      </nav>
+      <div id="nav-user"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">语音模拟面试</h1>
+    <p class="page-sub">
+      对接 POST /api/v1/interviews、GET /api/v1/interviews/{id}、
+      POST /api/v1/interviews/{id}/answers、POST /api/v1/interviews/{id}/audio。
+      状态机：created → round_one → round_two → completed。
+    </p>
+
+    <p class="notice" id="mock-warning" style="border:1px solid #dce2ea;border-radius:6px;padding:8px 10px;background:#fff">
+      当前语音 Provider 为 Mock：转写结果由占位实现产生，需人工核对，不构成真实 AI 面试结论。
+    </p>
+
+    <div class="grid">
+      <section class="card">
+        <h2>面试流程</h2>
+        <label for="interview-id">已有面试 ID（可选，用于继续 / 回看）</label>
+        <div class="row">
+          <input id="interview-id" type="text" maxlength="32" placeholder="itv_xxxxxxxxxxxxxxxx">
+          <button class="ghost" type="button" id="load-btn">载入</button>
+        </div>
+
+        <label for="resume-id">关联简历 ID（可选）</label>
+        <input id="resume-id" type="text" maxlength="32" placeholder="res_xxxxxxxxxxxxxxxx">
+        <button class="primary" type="button" id="start-btn">开始一面</button>
+
+        <p class="muted" style="margin-top:12px">
+          状态：<strong id="interview-state">未开始</strong>
+          ｜ 轮次：<strong id="interview-round">-</strong>
+        </p>
+
+        <h3>当前问题</h3>
+        <p id="next-question" class="muted">尚未开始面试。点击「开始一面」后显示第一题。</p>
+
+        <form id="answer-form" autocomplete="off">
+          <label for="answer-text">文字作答</label>
+          <textarea id="answer-text" maxlength="4000" placeholder="请用 STAR 方式作答，尽量给出具体数据或案例"></textarea>
+          <button class="primary" type="submit" id="answer-btn">提交作答</button>
+          <div class="msg" id="msg"></div>
+        </form>
+
+        <h3>语音作答（可选）</h3>
+        <label>
+          <input id="audio-consent" type="checkbox" style="width:auto">
+          我同意本次录音仅用于转写，转写完成后临时音频立即删除
+        </label>
+        <input id="audio-file" type="file" accept="audio/*">
+        <button class="ghost" type="button" id="audio-btn" style="margin-top:8px">上传音频并转写</button>
+        <div class="msg" id="audio-result"></div>
+      </section>
+
+      <section class="card">
+        <h2>面试记录</h2>
+        <p class="muted">本期不提供评分接口，只如实列出问题与作答文本。</p>
+        <ul class="list" id="question-list"></ul>
+        <h3>作答清单</h3>
+        <ul class="list" id="answer-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var API = window.CareerAPI, Auth = window.CareerAuth;
+      var currentId = '';
+      var current = null;
+      var nextQuestion = null;
+
+      var stateEl = document.getElementById('interview-state');
+      var roundEl = document.getElementById('interview-round');
+      var nextEl = document.getElementById('next-question');
+      var msgEl = document.getElementById('msg');
+      var audioMsgEl = document.getElementById('audio-result');
+      var answerInput = document.getElementById('answer-text');
+      var answerBtn = document.getElementById('answer-btn');
+
+      var STATE_LABELS = {
+        'created': '已创建',
+        'round_one': '一面进行中',
+        'round_two': '二面进行中',
+        'completed': '已完成'
+      };
+
+      function setState(interview, gate) {
+        current = interview || null;
+        stateEl.textContent = interview ? (STATE_LABELS[interview.state] || interview.state) : '未开始';
+        roundEl.textContent = interview ? String(interview.round) : '-';
+        if (gate) {
+          var enabled = !!gate.production_enabled;
+          document.getElementById('mock-warning').textContent = enabled
+            ? '真实语音 Provider 已启用。'
+            : '当前语音 Provider 为 Mock：转写结果由占位实现产生，需人工核对，不构成真实 AI 面试结论。';
+        }
+      }
+
+      function renderQuestion(q) {
+        nextQuestion = q || null;
+        if (!q) {
+          nextEl.textContent = current && current.state === 'completed'
+            ? '面试已结束，可在右侧查看问题与作答清单。'
+            : '暂无待答问题。';
+          answerBtn.disabled = !!(current && current.state === 'completed');
+          return;
+        }
+        nextEl.textContent = '[' + (q.round === 2 ? '二面' : '一面') + '｜'
+          + (q.category === 'professional' ? '专业' : '非专业')
+          + (q.is_followup ? '｜追问' : '') + '] ' + q.text;
+        answerBtn.disabled = false;
+      }
+
+      function renderLists(interview) {
+        var qBox = document.getElementById('question-list');
+        var aBox = document.getElementById('answer-list');
+        qBox.textContent = '';
+        aBox.textContent = '';
+        if (!interview) { return; }
+        (interview.questions || []).forEach(function (q) {
+          var li = document.createElement('li');
+          var tag = document.createElement('span');
+          tag.className = 'tag';
+          tag.textContent = q.round === 2 ? '二面' : '一面';
+          li.appendChild(tag);
+          var text = document.createElement('span');
+          text.textContent = q.text;   // 服务端返回文本也用 textContent
+          li.appendChild(text);
+          qBox.appendChild(li);
+        });
+        var answers = {};
+        (interview.answers || []).forEach(function (item) {
+          answers[item.question_id] = item.answer_text;
+        });
+        Object.keys(answers).forEach(function (qid) {
+          var li = document.createElement('li');
+          li.textContent = answers[qid];
+          aBox.appendChild(li);
+        });
+        if (!qBox.childNodes.length) {
+          var emptyQ = document.createElement('li');
+          emptyQ.className = 'muted';
+          emptyQ.textContent = '暂无问题。';
+          qBox.appendChild(emptyQ);
+        }
+        if (!aBox.childNodes.length) {
+          var emptyA = document.createElement('li');
+          emptyA.className = 'muted';
+          emptyA.textContent = '暂无作答。';
+          aBox.appendChild(emptyA);
+        }
+      }
+
+      function apply(res) {
+        var data = res.data || {};
+        setState(data.interview, data.production_gate);
+        renderQuestion(data.next_question);
+        renderLists(data.interview);
+        document.getElementById('interview-id').value = currentId;
+      }
+
+      function start() {
+        var resumeId = document.getElementById('resume-id').value.trim();
+        var body = {resume_id: resumeId || null};
+        API.showMessage(msgEl, '创建中…', false);
+        API.post('/api/v1/interviews', body).then(function (res) {
+          if (!res.ok) {
+            API.showMessage(msgEl, res.message || res.code || '创建失败', true);
+            return;
+          }
+          currentId = res.data.interview.interview_id;
+          apply(res);
+          API.showMessage(msgEl, '已创建面试，请依次作答。', false);
+        });
+      }
+
+      function load() {
+        var id = document.getElementById('interview-id').value.trim();
+        if (!id) { API.showMessage(msgEl, '请填写面试 ID', true); return; }
+        API.get('/api/v1/interviews/' + encodeURIComponent(id)).then(function (res) {
+          if (!res.ok) {
+            API.showMessage(msgEl, res.message || res.code || '载入失败', true);
+            return;
+          }
+          currentId = id;
+          apply(res);
+          API.showMessage(msgEl, '已载入当前状态。', false);
+        });
+      }
+
+      function submitAnswer() {
+        if (!currentId || !nextQuestion) {
+          API.showMessage(msgEl, '当前没有待答问题', true); return;
+        }
+        var text = answerInput.value.trim();
+        if (text.length < 2) { API.showMessage(msgEl, '作答至少 2 个字符', true); return; }
+        answerBtn.disabled = true;
+        API.post('/api/v1/interviews/' + encodeURIComponent(currentId) + '/answers',
+          {question_id: nextQuestion.question_id, answer_text: text})
+          .then(function (res) {
+            answerBtn.disabled = false;
+            if (!res.ok) {
+              API.showMessage(msgEl, res.message || res.code || '提交失败', true);
+              return;
+            }
+            answerInput.value = '';
+            apply(res);
+            API.showMessage(msgEl,
+              res.data.followup ? '已提交，考官追加了一个追问。' : '已提交。', false);
+          });
+      }
+
+      function uploadAudio() {
+        var fileInput = document.getElementById('audio-file');
+        var consent = document.getElementById('audio-consent').checked;
+        if (!currentId) { API.showMessage(audioMsgEl, '请先开始或载入面试', true); return; }
+        if (!consent) { API.showMessage(audioMsgEl, '请先勾选录音授权（consent）', true); return; }
+        if (!fileInput.files || !fileInput.files.length) {
+          API.showMessage(audioMsgEl, '请选择音频文件', true); return;
+        }
+        var form = new FormData();
+        form.append('audio', fileInput.files[0]);
+        form.append('consent', 'true');
+        API.showMessage(audioMsgEl, '上传中…', false);
+        API.post('/api/v1/interviews/' + encodeURIComponent(currentId) + '/audio', form)
+          .then(function (res) {
+            if (!res.ok) {
+              API.showMessage(audioMsgEl, res.message || res.code || '上传失败', true);
+              return;
+            }
+            var data = res.data;
+            API.showMessage(audioMsgEl,
+              '转写结果（provider=' + data.provider + '，degraded=' + data.degraded
+              + '，临时音频已删除=' + data.temp_file_purged + '）：' + data.transcript, false);
+          });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        Auth.initNav(true);
+        renderLists(null);
+      });
+      document.getElementById('start-btn').addEventListener('click', start);
+      document.getElementById('load-btn').addEventListener('click', load);
+      document.getElementById('audio-btn').addEventListener('click', uploadAudio);
+      document.getElementById('answer-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        submitAnswer();
+      });
+    })();
+  </script>
+</body>
+</html>

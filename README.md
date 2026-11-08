@@ -1,0 +1,143 @@
+# AI 赋能职业发展和面试指导产品
+
+面向高校人工智能及相关专业师生的职业成长 H5 应用：录入企业人才需求 → AI 分析岗位技能 → 技能自评 → 生成 A4 单页简历 → 语音模拟面试 → 人岗推荐与简历批量下载，全流程留痕可核查。
+
+> 当前为**课程项目**，团队实际构成为 **1 名真人开发者 + AI 辅助工具**（AI 不是第二个人，不计入人数）。LLM 与语音均为 Mock，仅用于打通流程与合规链路。
+
+## 文档入口
+
+- [需求基线](docs/需求基线.md)：16 条字面达成判定、Q5 三事件口径与取证节点
+- [项目规则](PROJECT_RULES.md)：v2.0 本项目裁剪版（接口契约、安全与权限、证据契约、测试登记、技术评判）
+- [执行计划](docs/执行计划.md)：D1–D21 排期、D4–D7 门禁逐条判定
+- [决策记录](docs/决策记录.md)：Q1–Q9 与技术选型，含存储、前端栈、排期重排、三事件埋点口径
+- [接口文档](docs/api/)：8 份契约（auth / jobs / skills / profile / resumes / interviews / recommendations / usage），共 19 条路径
+- [测试与证据登记](docs/测试与证据登记.md)：命令原文、stdout、退出码；§9–§13 为 D3–D7 记录
+- [待完成事项](docs/待完成事项.md)：T-01～T-13（外部判据、上线与取证依赖）
+- [部署清单](docs/部署清单.md)：环境变量、生产启动、fail-closed、静态路径、上线检查表
+- [取证操作清单](docs/取证操作清单.md)：首场取证前检查、单人步骤、三件套核对、截图命名
+- [交付物模板](docs/交付物模板/)：测试报告 / 精益画布 / 视频脚本 / PPT 大纲（框架，待填数据）
+- [.env.example](.env.example)：不含真实密钥的配置模板
+
+## 技术方案
+
+- 后端：Python 3.13 + FastAPI + Pydantic，框架无关业务层 + 适配层，统一响应信封 `{code, message, trace_id, data}`
+- 存储：JSON 文件持久化（原子替换 + `fsync`，损坏 fail-closed），**不建数据库 / ORM / 迁移**
+- 前端：静态 HTML + 原生 JS，零构建，由 FastAPI `StaticFiles` 同源托管（`frontend/static/`，9 个页面）
+- AI：LLM / ASR / TTS 均为 **Mock**（Provider 抽象，可切 real）；推荐为规则算法，不用 LLM
+- 简历 PDF：Playwright Chromium 真实渲染，固定 A4 单页
+- 取证支撑：`usage_event` 三事件埋点 + CSV 导出 + `backend/scripts/verify_q5_evidence.py` 只读核对
+
+## 配置安全
+
+```powershell
+Copy-Item .env.example .env
+```
+
+`load_settings()` 对**两项**做 fail-closed 校验：`SESSION_SECRET`、`LLM_API_KEY`。缺失、为空或以 `YOUR_` 开头即拒绝启动（这是设计行为，不是缺陷）。
+
+- Mock 模式：`SESSION_SECRET` 用本机随机值，`LLM_API_KEY` 可用非真实占位值；`LLM_BASE_URL` / `LLM_MODEL` / `STT_API_KEY` / `TTS_API_KEY` 的 `YOUR_` 占位不参与校验
+- 切 `LLM_PROVIDER=real` 或 `VOICE_PROVIDER=real` 前，必须替换为真实凭证
+- 真实 `.env` 已被 `.gitignore` 忽略，**不得提交**；仓库里只有 `.env.example` 占位模板
+- 前端无硬编码密钥，令牌仅存 `sessionStorage`（不写 `localStorage`）
+
+## 设计原则
+
+1. 前后端职责分离，敏感校验一律在后端执行。
+2. AI 只给可追溯、可编辑的建议，不替代教师或企业做决定。
+3. 匹配结果可解释，学生数据按角色与授权隔离（越权返回 401/403）。
+4. 外部 AI / 媒体服务不可用时，岗位、自评、简历等核心数据仍可访问。
+5. 语音为 Mock 时必须显式标注「需人工核对」，不得宣称真实 AI 面试。
+
+## 🚀 本地启动（conda / Windows）
+
+前置条件（只需一次）：
+
+- Anaconda 已安装（本机位于 `D:\anaconda3`）
+- 项目根目录存在 `.env`（见上一节）
+
+```powershell
+# 1) 创建并激活环境（Python 3.13）
+conda create -n ai-career python=3.13 -y
+conda activate ai-career
+
+# 2) 安装依赖（默认源不可达时用阿里镜像；--no-cache-dir 避免写 C 盘 pip 缓存）
+python -m pip install -r backend/requirements.txt -i https://mirrors.aliyun.com/pypi/simple/ --no-cache-dir
+
+# 3) 首次导出 PDF 前安装 Chromium（本机已有缓存可跳过）
+python -m playwright install chromium
+
+# 4) 配置 .env（填 SESSION_SECRET；Mock 模式见「配置安全」；已存在则跳过本步）
+Copy-Item .env.example .env
+
+# 5) 启动
+python -m uvicorn app.main:create_app --factory --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+启动完成后：
+
+| 入口 | 地址 |
+| --- | --- |
+| 网页首页 | http://127.0.0.1:8000/ |
+| 接口文档（OpenAPI） | http://127.0.0.1:8000/docs |
+| 未登录校验（应返回 401） | http://127.0.0.1:8000/api/v1/auth/me |
+
+停止服务：在终端按 `Ctrl+C`。
+
+### 常见问题
+
+- **Pylance 报「无法解析导入 fastapi / uvicorn」**：编辑器解释器没选对。`Ctrl+Shift+P` → `Python: Select Interpreter` → 选 `ai-career`（本机路径 `D:\anaconda3\envs\ai-career\python.exe`），再 `Developer: Reload Window`。代码本身没问题。
+- **启动即报 `ConfigurationError: 敏感配置 SESSION_SECRET 缺失或仍为占位值`**：`.env` 还是模板原样。按「配置安全」填值；这是 fail-closed 的预期行为。
+- **裸 `uvicorn ...` 跑起来但依赖版本不对 / PDF 报错**：说明命中了 PATH 里另一个 Python（本机是 `D:\anaconda3\Scripts\uvicorn.exe`，base 环境缺 playwright）。**统一用 `python -m uvicorn`**，或先 `conda activate ai-career` 确认 `where python` 指向环境内的解释器。
+- **`Executable doesn't exist ... chromium`**：conda 环境里的 playwright 版本与已有浏览器不匹配，执行 `python -m playwright install chromium`。注意这一步默认下载到 `C:\Users\HP\AppData\Local\ms-playwright`（约 150 MB）；如需改到其他盘，先设置 `PLAYWRIGHT_BROWSERS_PATH`。
+- **打开 `/docs` 是白屏**：FastAPI 默认从 `cdn.jsdelivr.net` 加载 Swagger UI，该域名在部分网络不可达。本项目已改为**本地自托管**（`frontend/static/vendor/swagger-ui/`），正常应能直接打开；若仍白屏，先确认这两个文件存在，再不行就直接看 `/openapi.json`（机器可读，包含全部 19 条接口）。
+- **端口被占用**：换 `--port 8001`，或结束占用进程。启动失败时先看终端报错，不要先改代码。
+
+## 本地开发约定
+
+```powershell
+# 全量测试（105 项，退出码 0 才算通过）
+python -m unittest discover -s backend/tests -p "test_*.py"
+
+# 只跑某一组
+python -m unittest discover -s backend/tests -p "test_d7_risk_check.py" -v
+
+# 取证证据核对（只读）
+python backend/scripts/verify_q5_evidence.py
+python backend/scripts/verify_q5_evidence.py --user-id usr_xxx --user-id usr_yyy
+```
+
+- 测试全部使用临时目录，**不写 `backend/.data/`**；本地自测产生的数据不得计入五/3 取证
+- `backend/.data/` 是运行期数据目录，已被 `.gitignore` 忽略；重启/迁移必须保留
+- 接口或状态机有任何改动，先跑全量再提交；证据（命令 + stdout + 退出码）登记到 `docs/测试与证据登记.md`
+- 不新增数据库 / ORM / 迁移框架；不写附录1 模块（爬虫、题库、画像、标杆库、教师端全班学情、学校端）
+
+## 项目状态
+
+已完成（D1–D7）：
+
+| 阶段 | 内容 |
+| --- | --- |
+| D1 | 框架定案 FastAPI、后端骨架、注册登录（R-01） |
+| D2 | JSON 文件持久化、企业需求录入（R-02）、岗位技能分析（R-03） |
+| D3 | 技能自评（二/4）、AI 简历 + 真实 PDF（二/5）、语音面试状态机 + 音频合规（二/6） |
+| D4 | 推荐 / 定制简历 / 批量下载（二/7）+ 下载留痕 |
+| D5 | 前端骨架与 P1/P2 页面、usage_event 导出、部署就绪清单 |
+| D6 | Q5 三事件埋点（register / resume_created / interview_completed）、P3 页面 `resume.html` / `interview.html` |
+| D7 | 取证前风险排查 6 项、取证脚本与操作清单、4 份交付物模板 |
+
+最近一次全量验证：**105 项测试通过 / OpenAPI 19 条路径 / 真实 PDF 1 页 / 前端 10 项资源 200 / 三事件 CSV `q5_three_events_recorded=true`**，退出码均为 0（见 [测试与证据登记](docs/测试与证据登记.md) §13）。
+
+尚未完成（阻断验收，非"后续优化"）：
+
+- **T-12 外网发布 + 电脑/手机双端验证**：未执行。未完成则「电脑手机均能操作」只能记「待双端验证」，不能记功能通过
+- **T-13 ≥12 名真人用户取证 + 证据封存**：未执行。缺知情同意书（T-06）、外网地址（T-05），故「外网发布 + 10+ 真人用户」仍为不通过
+- 五类交付物终稿、答辩排期（T-01）、Q6/Q8 书面判据（T-02/T-09）
+- 附录1 模块、数据库 / ORM / 迁移、浏览器端 E2E 自动化：本期不做
+
+门禁现状（16 条）：功能通过 3 / 功能通过但字面验收待判据 6 / 不通过 6 / 待双端验证 1。逐条判定见 [执行计划](docs/执行计划.md) §1.1。
+
+## 团队与范围
+
+- **1 名真人开发者 + AI 辅助工具**：前后端、测试、文档均由同一人完成，AI 仅作开发辅助（代码生成、排查建议、文档整理）
+- 课程要求若为「2 人组队、分工明确」，在当前事实下**不成立**，答辩主动如实说明，不虚构第二人
+- 语音与大模型为 Mock，演示与答辩口径须与页面标注一致（「Mock 语音，需人工核对」）
