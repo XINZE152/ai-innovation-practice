@@ -41,14 +41,40 @@
         <p class="muted" style="margin-top:12px">AI 简历与语音模拟面试均已上线；语音能力当前为 Mock，转写结果需人工核对，不作为真实面试结论。</p>
       </section>
     </div>
+
+    <section class="card" id="teacher-board" hidden>
+      <div class="status-head">
+        <h2>教师端 · 人岗推荐看板</h2>
+        <span class="status-badge">规则生成 / 需人工核对</span>
+      </div>
+      <p class="muted">复用现有推荐接口；匹配度由规则算法产生（provider=mock），不是 AI 评分，也不构成录用结论。仅教师角色可见。</p>
+      <div class="row">
+        <select id="board-job" aria-label="选择岗位"></select>
+        <button class="ghost" type="button" id="board-query">查询推荐</button>
+      </div>
+      <div class="msg" id="board-msg"></div>
+      <div class="board-algo" id="board-algo">尚未查询。选择岗位后点击「查询推荐」，这里会显示算法名称、公式与 q8_pending 标记。</div>
+      <ul class="list" id="board-list"></ul>
+      <h3>定制简历预览（可选）</h3>
+      <div class="row">
+        <select id="board-student" aria-label="选择候选人"></select>
+        <button class="ghost" type="button" id="board-preview">生成定制简历预览</button>
+      </div>
+      <div class="msg" id="board-preview-msg"></div>
+      <iframe class="board-frame" id="board-frame" title="定制简历预览" hidden></iframe>
+      <p class="status-foot">规则生成 / 需人工核对：预览内容由服务端模板对已有技能与项目重新排序生成，不编造经历；导出授权仍逐份校验，本看板不触发批量下载。</p>
+    </section>
   </main>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
+  <script src="/static/js/ui.js"></script>
   <script>
     (function () {
       'use strict';
       var API = window.CareerAPI, Auth = window.CareerAuth;
+      var lastJobId = '';
+
       function addRow(ul, label, value) {
         var li = document.createElement('li');
         var strong = document.createElement('strong');
@@ -59,6 +85,180 @@
         li.appendChild(span);
         ul.appendChild(li);
       }
+      function setText(id, value) {
+        var el = document.getElementById(id);
+        if (el) { el.textContent = String(value); }
+      }
+      function clearList(ul) { ul.textContent = ''; }
+      function addPill(box, text, kind) {
+        var span = document.createElement('span');
+        span.className = 'gap-pill ' + (kind === 'ok' ? 'gap-pill-ok' : 'gap-pill-warn');
+        span.textContent = text;
+        box.appendChild(span);
+      }
+      function addOption(select, value, label) {
+        var opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = label;
+        select.appendChild(opt);
+      }
+
+      function loadJobs() {
+        var select = document.getElementById('board-job');
+        clearList(select);
+        API.get('/api/v1/jobs/mine').then(function (res) {
+          if (!res.ok) {
+            API.showMessage(document.getElementById('board-msg'),
+              '岗位加载失败：' + (res.message || res.code), true);
+            return;
+          }
+          var items = res.data.items || [];
+          if (!items.length) {
+            addOption(select, '', '暂无岗位，请先在「企业需求」录入');
+            return;
+          }
+          items.forEach(function (job) {
+            addOption(select, String(job.job_id || ''),
+              String(job.company_name || '') + ' · ' + String(job.position_name || ''));
+          });
+          lastJobId = select.value;
+        });
+      }
+
+      function renderAlgorithm(data) {
+        var algo = data.algorithm || {};
+        setText('board-algo',
+          '算法：' + String(algo.name || '—')
+          + ' ｜ formula：' + String(algo.formula || '—')
+          + ' ｜ provider：' + String(algo.provider || '—')
+          + ' ｜ period_filter_applied：' + String(algo.period_filter_applied)
+          + ' ｜ q8_pending：' + String(algo.q8_pending)
+          + '（判据待评审方书面确认，本结果不作为最终结论）'
+          + '\n岗位要求：' + (data.required_skills || []).join(' / ')
+          + ' ｜ 共 ' + String(data.total || 0) + ' 名候选人，返回 ' + String(data.returned || 0) + ' 名。'
+        );
+      }
+
+      function renderCandidates(items) {
+        var ul = document.getElementById('board-list');
+        var studentSelect = document.getElementById('board-student');
+        clearList(ul);
+        clearList(studentSelect);
+        if (!items.length) {
+          var empty = document.createElement('li');
+          empty.className = 'gap-empty';
+          empty.textContent = '暂无候选人（需先有学生账号与技能自评记录）。';
+          ul.appendChild(empty);
+          return;
+        }
+        items.forEach(function (item) {
+          var li = document.createElement('li');
+          var head = document.createElement('div');
+          var name = document.createElement('span');
+          name.className = 'board-person';
+          name.textContent = String(item.display_name || item.user_id || '');
+          var score = document.createElement('span');
+          score.className = 'board-score';
+          score.textContent = '匹配度 ' + String(item.match_score);
+          head.appendChild(name);
+          head.appendChild(document.createTextNode(' '));
+          head.appendChild(score);
+          li.appendChild(head);
+
+          var matchedBox = document.createElement('div');
+          var matchedLabel = document.createElement('span');
+          matchedLabel.className = 'muted';
+          matchedLabel.textContent = '已具备：';
+          matchedBox.appendChild(matchedLabel);
+          var matched = item.matched_skills || [];
+          if (!matched.length) {
+            var none = document.createElement('span');
+            none.className = 'muted';
+            none.textContent = '无';
+            matchedBox.appendChild(none);
+          } else {
+            matched.forEach(function (s) {
+              addPill(matchedBox, String(s.name || s) + ' (Lv.' + String(s.level === undefined ? '-' : s.level) + ')', 'ok');
+            });
+          }
+          li.appendChild(matchedBox);
+
+          var missingBox = document.createElement('div');
+          var missingLabel = document.createElement('span');
+          missingLabel.className = 'muted';
+          missingLabel.textContent = '待补足：';
+          missingBox.appendChild(missingLabel);
+          var missing = item.missing_skills || [];
+          if (!missing.length) {
+            var none2 = document.createElement('span');
+            none2.className = 'muted';
+            none2.textContent = '无';
+            missingBox.appendChild(none2);
+          } else {
+            missing.forEach(function (s) { addPill(missingBox, String(s), 'warn'); });
+          }
+          li.appendChild(missingBox);
+
+          var meta = document.createElement('div');
+          meta.className = 'muted';
+          meta.textContent = '导出授权：' + (item.export_authorized ? '已开启' : '未开启')
+            + ' ｜ 时间段匹配：' + String(item.period_matched);
+          li.appendChild(meta);
+          ul.appendChild(li);
+          addOption(studentSelect, String(item.user_id || ''),
+            String(item.display_name || item.user_id || ''));
+        });
+      }
+
+      function query() {
+        var select = document.getElementById('board-job');
+        var jobId = select.value || lastJobId;
+        var msg = document.getElementById('board-msg');
+        var btn = document.getElementById('board-query');
+        if (!jobId) { API.showMessage(msg, '请先选择岗位', true); return; }
+        window.CareerUI.setLoading(btn, true);
+        API.showMessage(msg, '查询中…', false);
+        API.post('/api/v1/recommendations/query', { job_id: jobId, limit: 20 }).then(function (res) {
+          window.CareerUI.setLoading(btn, false);
+          if (!res.ok) {
+            API.showMessage(msg, '查询失败：' + (res.message || res.code), true);
+            return;
+          }
+          lastJobId = jobId;
+          renderAlgorithm(res.data);
+          renderCandidates(res.data.items || []);
+          API.showMessage(msg, '规则生成 / 需人工核对：已展示 ' + String((res.data.items || []).length) + ' 名候选人。', false);
+        });
+      }
+
+      function preview() {
+        var jobId = document.getElementById('board-job').value || lastJobId;
+        var studentId = document.getElementById('board-student').value;
+        var msg = document.getElementById('board-preview-msg');
+        var btn = document.getElementById('board-preview');
+        if (!jobId || !studentId) { API.showMessage(msg, '请先查询推荐并选择候选人', true); return; }
+        window.CareerUI.setLoading(btn, true);
+        API.showMessage(msg, '生成中…', false);
+        API.post('/api/v1/recommendations/custom-resume',
+          { job_id: jobId, student_id: studentId }).then(function (res) {
+          window.CareerUI.setLoading(btn, false);
+          if (!res.ok) {
+            API.showMessage(msg, '生成失败：' + (res.message || res.code), true);
+            return;
+          }
+          // 服务端模板已转义；用 iframe srcdoc 隔离，不写入宿主页 DOM
+          var frame = document.getElementById('board-frame');
+          frame.removeAttribute('hidden');
+          frame.srcdoc = String(res.data.html || '');
+          var source = res.data.source || {};
+          API.showMessage(msg, '规则生成 / 需人工核对：模板 '
+            + String(res.data.template || '') + '，估算 '
+            + String(res.data.estimated_pages) + ' 页，技能来源 '
+            + String(source.skills_from || '—') + '，项目来源 '
+            + String(source.projects_from || '—') + '。', false);
+        });
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
         Auth.me().then(function (res) {
@@ -71,6 +271,13 @@
           addRow(ul, '账号', user.account);
           addRow(ul, '角色', res.data.role);
           addRow(ul, '邮箱', user.email);
+          if (res.data.role === 'teacher') {
+            var board = document.getElementById('teacher-board');
+            board.removeAttribute('hidden');
+            loadJobs();
+            document.getElementById('board-query').addEventListener('click', query);
+            document.getElementById('board-preview').addEventListener('click', preview);
+          }
         });
       });
     })();

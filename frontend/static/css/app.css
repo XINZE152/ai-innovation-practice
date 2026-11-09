@@ -113,7 +113,7 @@ input, textarea, select {
   color: var(--ink);
   transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
 }
-textarea { min-height: 100px; resize: vertical; }
+textarea { min-height: 100px; resize: vertical; padding-bottom: 24px; }
 input:focus, textarea:focus, select:focus {
   outline: none;
   border-color: var(--brand);
@@ -310,4 +310,75 @@ button.ghost .spinner, .empty-action .spinner {
   #nav-user { margin-left: 0; }
   input:not([type="checkbox"]):not([type="file"]), select, textarea,
   button.primary, button.ghost, .empty-action, .quick a { min-height: 44px; }
+  .status-grid { grid-template-columns: repeat(2, 1fr); }
+  .gap-columns { grid-template-columns: 1fr; }
 }
+
+/* ---------- 功能对标批次 3：状态看板 / 技能差距 / 教师推荐 ---------- */
+/* 所有新增卡片统一挂「规则生成 / 需人工核对」标记，不冒充 AI 评分。 */
+.card[hidden] { display: none; }
+.status-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.status-head h2 { margin: 0; }
+.status-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fff4e2;
+  border: 1px solid #eecb92;
+  color: #7a4a0d;
+  font-size: 12px;
+  font-weight: 600;
+}
+.status-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; }
+.status-item {
+  background: linear-gradient(160deg, #f7faff, #eef4ff);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.status-label { font-size: 12px; color: var(--muted); }
+.status-value { font-size: 21px; line-height: 1.3; color: var(--brand-strong); font-weight: 750; }
+.status-item .muted { font-size: 11.5px; }
+.status-foot { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 10px 0 0; }
+
+.gap-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.gap-columns h3 { margin-top: 8px; }
+.gap-pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin: 2px 6px 2px 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.gap-pill-ok { background: #e7f6ed; border: 1px solid #a9d9bd; color: #12613a; }
+.gap-pill-warn { background: #fdecec; border: 1px solid #f0b7b3; color: #8a1f1f; }
+.gap-empty { color: var(--muted); font-size: 13px; }
+
+.board-algo {
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--ink-soft);
+  margin: 10px 0;
+  white-space: pre-line;
+}
+.board-score { font-size: 16px; font-weight: 750; color: var(--brand-strong); margin-right: 10px; }
+.board-frame {
+  width: 100%;
+  height: 60vh;
+  min-height: 320px;
+  max-height: 520px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  margin-top: 10px;
+}
+.board-frame[hidden] { display: none; }
+.board-person { font-weight: 650; }

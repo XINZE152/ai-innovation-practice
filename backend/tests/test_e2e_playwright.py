@@ -58,6 +58,9 @@ ANSWER_TEXT = (
 SHOT_LOGIN = "E2E_截图_登录成功.png"
 SHOT_RESUME = "E2E_截图_简历预览.png"
 SHOT_INTERVIEW = "E2E_截图_面试完成.png"
+# FEATURE-GAP-01 新增功能卡片的取证截图（仍属同一个 E2E 用例）
+SHOT_GAP = "E2E_截图_技能差距.png"
+SHOT_BOARD = "E2E_截图_教师看板.png"
 
 
 def _free_port() -> int:
@@ -277,6 +280,13 @@ class E2EPlaywrightTest(unittest.TestCase):
         page.goto(f"{self.base_url}/")
         page.wait_for_selector("#nav-user .nav-name", timeout=20_000)
         self.assertIn(E2E_DISPLAY_NAME, page.inner_text("#nav-user"))
+        # FEATURE-GAP-01 ③：状态卡必须实时从 /openapi.json 取到 19 条路径
+        page.wait_for_function(
+            "() => /\\d+\\s*条/.test(document.getElementById('status-api-count').textContent)",
+            timeout=15_000,
+        )
+        self.assertIn("19 条", page.inner_text("#status-api-count"))
+        self.assertIn("规则生成 / 需人工核对", page.inner_text("#system-status-card"))
         shot_login = self._shot(SHOT_LOGIN)
 
         # 5) 生成简历：标题 + 简介 + 2 个技能 + 1 段项目经历 + 教育经历
@@ -459,6 +469,106 @@ class E2EPlaywrightTest(unittest.TestCase):
                     "offline_token_kept": offline["tokenBefore"] == offline["tokenAfter"],
                     "offline_url_kept": recovered["url"] == "/interview.html",
                     "screenshots": [shot_login, shot_resume, shot_interview],
+                },
+                ensure_ascii=False,
+            ),
+            flush=True,
+        )
+
+        # 13) FEATURE-GAP-01 ②：技能差距 + 4 周路线图（复用学生令牌，无新账号）
+        page.goto(f"{self.base_url}/skills.html")
+        page.wait_for_selector("#nav-user .nav-name", timeout=20_000)
+        page.evaluate(
+            """async () => {
+                await window.CareerAPI.put('/api/v1/profile/skills', {
+                    skills: [
+                        {skill_name: 'Python', level: 3, source: 'self_assessment'},
+                        {skill_name: 'FastAPI', level: 3, source: 'self_assessment'}
+                    ],
+                    export_authorized: false
+                });
+            }"""
+        )
+        page.fill(
+            "#jd_text",
+            "岗位要求熟悉 Python、FastAPI、SQL、Docker 与 Linux，"
+            "参与大模型应用开发与 API 接口设计，能阅读英文文档并完成联调。",
+        )
+        page.click("#submit-btn")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#gap-roadmap li').length === 4",
+            timeout=30_000,
+        )
+        self.assertIn("规则生成 / 需人工核对", page.inner_text("#gap-card"))
+        self.assertGreater(len(page.locator("#gap-matched li").all()), 0)
+        self.assertGreater(len(page.locator("#gap-missing li").all()), 0)
+        shot_gap = self._shot(SHOT_GAP)
+
+        # 14) FEATURE-GAP-01 ①：切换教师账号，验证推荐看板仅教师可见且能查出候选人
+        teacher = page.evaluate(
+            """async () => {
+                const API = window.CareerAPI;
+                const account = 'e2e_teacher_01';
+                await API.post('/api/v1/auth/register', {
+                    account: account, password: 'E2ePass2026',
+                    display_name: 'E2E 教师', role: 'teacher'
+                }, {auth: false});
+                const login = await API.post('/api/v1/auth/login', {
+                    account: account, password: 'E2ePass2026'
+                }, {auth: false});
+                if (!login.ok) { return {ok: false, code: login.code}; }
+                API.setToken(login.data.access_token);
+                const job = await API.post('/api/v1/jobs', {
+                    company_name: 'E2E 演示企业',
+                    position_name: 'AI 应用实习生',
+                    jd_text: '岗位要求熟悉 Python、FastAPI、SQL 与 Docker，'
+                             + '参与大模型应用开发与接口联调，需具备文档能力。'
+                });
+                return {
+                    ok: job.ok,
+                    job_id: job.ok ? job.data.job.job_id : '',
+                    code: job.code
+                };
+            }"""
+        )
+        self.assertTrue(teacher.get("ok"), f"教师演示岗位创建失败：{teacher}")
+        page.goto(f"{self.base_url}/me.html")
+        page.wait_for_selector("#teacher-board:not([hidden])", timeout=20_000)
+        page.wait_for_function(
+            "() => document.querySelectorAll('#board-job option').length > 0",
+            timeout=20_000,
+        )
+        page.click("#board-query")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#board-list li').length > 0",
+            timeout=30_000,
+        )
+        self.assertIn("q8_pending", page.inner_text("#board-algo"))
+        self.assertIn("规则生成 / 需人工核对", page.inner_text("#teacher-board"))
+        self.assertGreater(len(page.locator("#board-list li .gap-pill").all()), 0)
+        # 可选能力：定制简历预览（服务端模板 HTML 渲染进 iframe srcdoc）
+        page.click("#board-preview")
+        page.wait_for_function(
+            """() => {
+                const f = document.getElementById('board-frame');
+                return f && !f.hasAttribute('hidden') && typeof f.srcdoc === 'string'
+                    && f.srcdoc.length > 500;
+            }""",
+            timeout=30_000,
+        )
+        preview_msg = page.inner_text("#board-preview-msg")
+        self.assertIn("规则生成 / 需人工核对", preview_msg)
+        self.assertIn("fixed_a4_single_page_v1", preview_msg)
+        shot_board = self._shot(SHOT_BOARD)
+
+        print(
+            "E2E-01 feature cards: " + json.dumps(
+                {
+                    "status_api_count": "19 条",
+                    "gap_roadmap_weeks": 4,
+                    "teacher_job_id": teacher.get("job_id", ""),
+                    "board_candidates": len(page.locator("#board-list li").all()),
+                    "screenshots": [shot_gap, shot_board],
                 },
                 ensure_ascii=False,
             ),

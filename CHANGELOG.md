@@ -219,3 +219,16 @@
 - **验证（全绿）**：前端安全自检 `Ran 3 tests / OK / 0`（含 10 项静态资源 200 与敏感串扫描）；**E2E `Ran 1 test / OK / 0`**（`q5 三事件齐全 / pdf_bytes=58696 / offline_token_kept=true`），并重生成 `docs/证据/E2E_截图_{登录成功,简历预览,面试完成}.png`；**全量 `Ran 106 tests / OK / 0`**。另用一次性 Playwright 脚本在 375×812 视口实测：导航 `overflowX=auto / whiteSpace=nowrap / 9 个链接`、无横向溢出、`.row` 为 `column`、输入框高度 44px。
 - **文档**：`README.md`（一键启动使用说明）、`CHANGELOG.md`（本节）、`docs/测试与证据登记.md` §17、`docs/待完成事项.md`（批次 2 状态）。
 - **边界**：批次 2 只提升观感与交互，**不产生任何验收证据**；门禁结论不变（四/1 待双端验证、五/3 不通过）。
+
+## [功能对标 ①②③ 落地] 2026-11-09 — FEATURE-GAP-01
+
+- **任务标识**：`FEATURE-GAP-01` ｜ 依据《功能对标与优化清单》第五部分推荐，对标 4 个 GitHub AI 求职项目的 README（只读，未引用源码）。**未新增后端路由（仍 19 条）、未改任何现有 HTML id 与关键文案、未新增测试用例（仍 106）、未改后端业务代码**。
+- **① 教师端推荐看板**：`me.html` 底部新增 `#teacher-board`，由 `Auth.me()` 判 `role=teacher` 才 `removeAttribute('hidden')`。`GET /jobs/mine` 填岗位下拉 → `POST /recommendations/query` 渲染候选人（姓名 + `match_score` + 绿色 `matched_skills` / 红色 `missing_skills` 标签 + 导出授权/时间段）→ `#board-algo` 直接显示 `algorithm.name / formula / provider / period_filter_applied / q8_pending`（透明度）；可选 `POST /recommendations/custom-resume` 用 `iframe.srcdoc` 隔离渲染服务端模板 HTML。
+- **② 技能差距 + 4 周路线图**：`skills.html` 分析结果卡下方新增 `#gap-card`（`.span-2`）；把 `POST /skills/analyze` 的技能名与 `GET /profile/skills` 的 `skill_name` 在前端做大小写无关集合运算，渲染交集/差集；差集按前端固定 4 周模板生成模拟计划。分析结果用 `sessionStorage` 缓存（键 `career_last_jd_skills`），**全程未用 localStorage**；所有 DOM 用 `createElement` + `textContent`。
+- **③ 首页系统状态看板**：`index.html` 新增 `#system-status-card`，`fetch('/openapi.json')` 动态取路径数（实测 19 条），静态登记「106 项测试 / E2E Passing / Mock Provider 演示版」，底部注「最近一次本地回归时间：2026-11-09（D9）」。
+- **样式**：`css/app.css` 新增 `.status-* / .gap-* / .board-* / .card[hidden] / .board-frame[hidden]` 系列，沿用既有设计令牌；`textarea` 增加 `padding-bottom` 避免字数统计压字；手机端状态网格 2 列、差距双列改单列。
+- **红线遵守**：三张卡片均带「规则生成 / 需人工核对」标记；无 `innerHTML` 赋值、无 localStorage 实际访问、无占位/形似密钥串；Mock 标注未删；看板不触发 `/recommendations/download`，不写任何 usage_event。
+- **E2E 取证扩展**（`backend/tests/test_e2e_playwright.py`，**仍是 1 个用例**）：新增断言 `#status-api-count` 实时为「19 条」、状态卡含标注；新步骤在 `skills.html` 保存自评 + 分析 JD → 断言 4 周路线图 4 条、交集/差集非空 → 截图 `E2E_截图_技能差距.png`；注册 `e2e_teacher_01` 教师并创建演示岗位 → 断言 `#teacher-board:not([hidden])`、`#board-algo` 含 `q8_pending`、双色标签存在、定制简历 iframe `srcdoc` 非空且模板名正确 → 截图 `E2E_截图_教师看板.png`。原有三张截图同时重新生成。
+- **验证（全绿）**：E2E `Ran 1 test / OK / 0`，stdout 含 `status_api_count=19 条 / gap_roadmap_weeks=4 / teacher_job_id / board_candidates=1`；**全量 `Ran 106 tests / OK / 0`**；前端安全自检 3 项 `OK / 0`；`create_app().openapi()` 仍 **19 条路径**。
+- **截图**：`docs/证据/E2E_截图_{登录成功,简历预览,面试完成,技能差距,教师看板}.png`（本地留存不入库）。
+- **边界**：本批次不产生任何验收证据，演示/E2E 数据不计入五/3；门禁结论不变（四/1 待双端验证、五/3 不通过）。

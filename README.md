@@ -22,6 +22,7 @@
 - AI：LLM / ASR / TTS 均为 **Mock**（Provider 抽象，可切 real）；推荐为规则算法，不用 LLM
 - 简历 PDF：Playwright Chromium 真实渲染，固定 A4 单页
 - 取证支撑：`usage_event` 三事件埋点 + CSV 导出 + `backend/scripts/verify_q5_evidence.py` 只读核对
+- 演示卡片（`FEATURE-GAP-01`）：首页「系统状态 / 测试看板」实时读取 `/openapi.json`（19 条路径）；`skills.html` 的「技能差距 + 4 周学习路线图」；`me.html` 中**仅教师可见**的「人岗推荐看板」。三者均为**规则生成 / 需人工核对**，不调用 AI、不产生评分，不构成五/3 取证证据
 
 ## 配置安全
 
@@ -141,6 +142,16 @@ python backend/scripts/seed_demo_data.py --data-dir backend/.data/demo --reset
 脚本依次完成：① 注入 / 体检演示种子数据；② 打印并设置 7 个演示数据环境变量（**仅当前终端**，不写系统）；③ 启动 uvicorn。默认端口 `8000`，**若被占用会自动向后找空闲端口并打印实际地址**（本机 8000 常被 VS Code 端口转发占用）。按 `Ctrl+C` 停止服务，关闭窗口即丢弃环境变量。
 
 > 若提示「无法加载文件，因为在此系统上禁止运行脚本」，先执行 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` 再运行。
+
+### 三张演示卡片如何验证
+
+| 卡片 | 位置 | 操作 |
+| --- | --- | --- |
+| ③ 系统状态看板 | 首页 `/` | 打开即显示；API 路径数由 `/openapi.json` 实时读取，应显示 **19 条**（离线时显示「暂不可用」） |
+| ② 技能差距 + 4 周路线图 | `/skills.html` | 先在 `/profile.html` 保存几条自评 → 回技能分析页粘贴含 Python / FastAPI / SQL / Docker 的 JD → 点「分析」，卡片显示交集（绿）、差集（红）与 4 周计划 |
+| ① 教师端推荐看板 | `/me.html` | 用**教师账号**登录（如 `demo_teacher`）→ 页面底部出现看板 → 选岗位 → 点「查询推荐」→ 显示候选人、匹配度、双色技能标签与算法公式；可选「生成定制简历预览」 |
+
+> 三张卡片均为**规则生成 / 需人工核对**，不调用 AI、不产生评分、不写 usage_event、不构成五/3 取证证据。教师看板仅 `role=teacher` 可见，学生登录看不到。
 
 ## 项目状态
 

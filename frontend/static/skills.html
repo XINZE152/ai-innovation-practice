@@ -47,6 +47,28 @@
           </li>
         </ul>
       </section>
+
+      <section class="card span-2" id="gap-card">
+        <div class="status-head">
+          <h2>技能差距与 4 周学习路线图</h2>
+          <span class="status-badge">规则生成 / 需人工核对</span>
+        </div>
+        <p class="muted">把「本次 JD 分析结果」与「GET /api/v1/profile/skills 的我的自评」在浏览器内做集合运算；不调用 AI、不产生评分。</p>
+        <div class="msg" id="gap-msg"></div>
+        <div class="gap-columns">
+          <div>
+            <h3>你已掌握的（交集）</h3>
+            <ul class="list" id="gap-matched"></ul>
+          </div>
+          <div>
+            <h3>你需要补足的（差集）</h3>
+            <ul class="list" id="gap-missing"></ul>
+          </div>
+        </div>
+        <h3>4 周学习路线图（规则生成的模拟计划）</h3>
+        <ul class="list" id="gap-roadmap"></ul>
+        <p class="status-foot">规则生成 / 需人工核对：周次为前端固定模板，非 AI 输出、非学习建议，仅供演示；计划不落盘、不计入验收证据。</p>
+      </section>
     </div>
   </main>
 
@@ -57,9 +79,77 @@
     (function () {
       'use strict';
       var API = window.CareerAPI, Auth = window.CareerAuth;
+      var CACHE_KEY = 'career_last_jd_skills';
+
+      function cacheSkills(names) {
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(names)); }
+        catch (e) { /* 隐私模式下会话存储不可用，不影响分析 */ }
+      }
+      function readCachedSkills() {
+        try {
+          var parsed = JSON.parse(sessionStorage.getItem(CACHE_KEY) || '[]');
+          return Object.prototype.toString.call(parsed) === '[object Array]' ? parsed : [];
+        } catch (e) { return []; }
+      }
+      function addPill(ul, text, kind) {
+        var li = document.createElement('li');
+        var span = document.createElement('span');
+        span.className = 'gap-pill ' + (kind === 'ok' ? 'gap-pill-ok' : 'gap-pill-warn');
+        span.textContent = text;
+        li.appendChild(span);
+        ul.appendChild(li);
+      }
+      function addLine(ul, text) {
+        var li = document.createElement('li');
+        li.textContent = text;
+        ul.appendChild(li);
+      }
+
+      /** 纯前端集合运算：JD 分析结果 ∩ 自评 = 交集；差集 = 需补足。 */
+      function renderGap(analyzed) {
+        var matched = document.getElementById('gap-matched');
+        var missing = document.getElementById('gap-missing');
+        var roadmap = document.getElementById('gap-roadmap');
+        var msg = document.getElementById('gap-msg');
+        matched.textContent = '';
+        missing.textContent = '';
+        roadmap.textContent = '';
+        if (!analyzed || !analyzed.length) {
+          API.showMessage(msg, '请先完成一次 JD 分析，再查看技能差距。', true);
+          return;
+        }
+        API.get('/api/v1/profile/skills').then(function (res) {
+          var owned = [];
+          if (res.ok) {
+            (res.data.skills || []).forEach(function (item) {
+              if (item && item.skill_name) { owned.push(String(item.skill_name).toLowerCase()); }
+            });
+          }
+          var hit = [], gap = [];
+          analyzed.forEach(function (name) {
+            if (owned.indexOf(String(name).toLowerCase()) !== -1) { hit.push(name); }
+            else { gap.push(name); }
+          });
+          if (!hit.length) { addLine(matched, '暂无交集，建议先填写技能自评。'); }
+          else { hit.forEach(function (n) { addPill(matched, n, 'ok'); }); }
+          if (!gap.length) { addLine(missing, '已覆盖本次分析的全部技能。'); }
+          else { gap.forEach(function (n) { addPill(missing, n, 'warn'); }); }
+          var focus = gap.slice(0, 3).join(' / ') || '本次分析的技能';
+          [
+            '第 1 周 · 了解概念：阅读 ' + focus + ' 的官方文档与术语，整理 1 页笔记。',
+            '第 2 周 · 动手实战：用 ' + focus + ' 各完成 1 个最小可运行示例，记录报错与解决过程。',
+            '第 3 周 · 项目落地：把 ' + focus + ' 用于课程项目的一个真实模块，形成可演示产出。',
+            '第 4 周 · 复盘自评：更新技能自评等级，找同学或老师人工复核，再生成一次简历。'
+          ].forEach(function (line) { addLine(roadmap, line); });
+          API.showMessage(msg, '规则生成 / 需人工核对：交集 ' + hit.length + ' 项，差集 ' + gap.length + ' 项。', false);
+        });
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
         window.CareerUI.attachCounter(document.getElementById('jd_text'), 30, 20000);
+        var cached = readCachedSkills();
+        if (cached.length) { renderGap(cached); }
       });
       document.getElementById('skill-form').addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -95,6 +185,10 @@
             li.appendChild(conf);
             ul.appendChild(li);
           });
+          var names = skills.map(function (item) { return String(item.name || ''); })
+            .filter(function (name) { return !!name; });
+          cacheSkills(names);
+          renderGap(names);
         });
       });
     })();
