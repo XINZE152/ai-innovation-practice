@@ -49,3 +49,6 @@ CLAUDE.md
 
 # E2E 取证截图（E2E-01 起由 Playwright 生成，属内部验收证据，不入公开仓库）
 /docs/证据/
+
+# 本地草稿与个人暂存目录（不提交至 GitHub）
+/local/
