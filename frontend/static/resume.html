@@ -766,8 +766,32 @@
         API.showMessage(msg, '体检完成（规则检测 / 需人工核对，请勿编造未掌握技能或虚构数据）。', false);
       }
 
+      function loadServerResumes() {
+        var select = document.getElementById('recent-resume-select');
+        if (!select) { return; }
+        API.get('/api/v1/resumes/mine').then(function (res) {
+          if (!res.ok || !res.data || !Array.isArray(res.data.items)) { return; }
+          var existing = {};
+          for (var i = 0; i < select.options.length; i += 1) {
+            if (select.options[i].value) { existing[select.options[i].value] = true; }
+          }
+          res.data.items.forEach(function (item) {
+            var rid = String(item.resume_id || '');
+            if (!rid || existing[rid]) { return; }
+            existing[rid] = true;
+            var opt = document.createElement('option');
+            opt.value = rid;
+            opt.textContent = String(item.title || rid) + ' (' + rid.slice(0, 12) + ')';
+            select.appendChild(opt);
+          });
+        });
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
-        Auth.initNav(true);
+        Auth.initNav(true, {
+          allowedRoles: ['student'],
+          onUser: function () { loadServerResumes(); }
+        });
         if (window.CareerUI && window.CareerUI.renderStepper) {
           window.CareerUI.renderStepper(document.getElementById('student-stepper'), 'resume');
         }

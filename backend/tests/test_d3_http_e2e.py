@@ -47,6 +47,7 @@ class HttpE2ETests(unittest.TestCase):
             audio_temp_dir=str(data / "audio_tmp"),
             # D4：留痕事件文件指向临时目录，不污染 .data/
             usage_events_file=str(data / "usage_events.json"),
+            allow_public_teacher_registration=True,
         )
         self.app = create_app(settings)
 
@@ -171,8 +172,8 @@ class HttpE2ETests(unittest.TestCase):
     def test_05_openapi_generation(self) -> None:
         spec = self.app.openapi()
         paths = sorted(spec.get("paths", {}).keys())
-        # D1/D2 六条 + D3 九条 + D4 三条 + D5 一条（usage 导出）= 19
-        self.assertEqual(len(paths), 19)
+        # 原 19 条 + P0/P1 新增 5 条路径（change-password / reset-password / batch-import / resumes/mine / interviews/mine）= 24
+        self.assertEqual(len(paths), 24)
         self.assertIn("/api/v1/auth/me", paths)
         self.assertIn("/api/v1/interviews/{interview_id}/audio", paths)
         for path in (

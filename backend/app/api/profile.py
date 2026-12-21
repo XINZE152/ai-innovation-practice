@@ -25,8 +25,9 @@ def attach_routes(app: Any, runtime: Any) -> None:
     from fastapi.responses import JSONResponse
 
     router = APIRouter(prefix="/api/v1/profile", tags=["D3-04 profile"])
-    write_dep = require(Permission.PROFILE_WRITE_SELF, runtime.tokens)
-    read_dep = require(Permission.PROFILE_READ_SELF, runtime.tokens)
+    allowed_roles = runtime.settings.student_feature_allowed_roles
+    write_dep = require(Permission.PROFILE_WRITE_SELF, runtime.tokens, allowed_roles)
+    read_dep = require(Permission.PROFILE_READ_SELF, runtime.tokens, allowed_roles)
 
     def current_user(
         authorization: str | None = Header(default=None, alias="Authorization")

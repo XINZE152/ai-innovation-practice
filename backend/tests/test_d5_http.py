@@ -38,6 +38,7 @@ class D5HttpTests(unittest.TestCase):
             interviews_file=str(data / "interviews.json"),
             audio_temp_dir=str(data / "audio_tmp"),
             usage_events_file=str(data / "usage_events.json"),
+            allow_public_teacher_registration=True,
             # frontend_dir 使用默认值 frontend/static（真实静态目录）
         )
         self.app = create_app(settings)
@@ -117,8 +118,8 @@ class D5HttpTests(unittest.TestCase):
     def test_03_openapi_has_19_paths(self) -> None:
         spec = self.app.openapi()
         paths = sorted(spec.get("paths", {}).keys())
-        # D4 的 18 条 + D5 usage 导出 1 条 = 19
-        self.assertEqual(len(paths), 19)
+        # 原 19 条 + P0/P1 新增 5 条路径 = 24
+        self.assertEqual(len(paths), 24)
         self.assertIn("/api/v1/usage/export", paths)
         self.assertIn("/api/v1/recommendations/download", paths)
         print("openapi_path_count:", len(paths))

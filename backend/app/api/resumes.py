@@ -1,4 +1,4 @@
-"""二/5 AI 简历路由（D3-01）：框架无关 handler + FastAPI 适配层。"""
+"""二/5 AI 简历路由（D3-01；P0-5 角色收窄；P1-2 我的简历列表）：框架无关 handler + FastAPI 适配层。"""
 from __future__ import annotations
 
 from typing import Any, Dict, Tuple
@@ -14,6 +14,10 @@ Response = Tuple[int, Dict[str, Any]]
 
 def create_resume_handler(payload: Any, principal: Any, service: Any) -> Response:
     return 201, success(service.create(to_dict(payload), principal))
+
+
+def list_resumes_handler(principal: Any, service: Any) -> Response:
+    return 200, success(service.list_mine(principal))
 
 
 def update_resume_handler(resume_id: Any, payload: Any, principal: Any,
@@ -38,8 +42,9 @@ def attach_routes(app: Any, runtime: Any) -> None:
     from fastapi.responses import JSONResponse
 
     router = APIRouter(prefix="/api/v1/resumes", tags=["D3-05 resumes"])
-    write_dep = require(Permission.RESUME_WRITE_SELF, runtime.tokens)
-    read_dep = require(Permission.RESUME_READ_SELF, runtime.tokens)
+    allowed_roles = runtime.settings.student_feature_allowed_roles
+    write_dep = require(Permission.RESUME_WRITE_SELF, runtime.tokens, allowed_roles)
+    read_dep = require(Permission.RESUME_READ_SELF, runtime.tokens, allowed_roles)
 
     def current_user(
         authorization: str | None = Header(default=None, alias="Authorization")
@@ -57,6 +62,13 @@ def attach_routes(app: Any, runtime: Any) -> None:
     ):
         status, payload = dispatch(
             create_resume_handler, body, principal, runtime.resumes
+        )
+        return JSONResponse(status_code=status, content=payload)
+
+    @router.get("/mine", response_model=Envelope)
+    def list_my_resumes(principal: Principal = Depends(reading_user)):
+        status, payload = dispatch(
+            list_resumes_handler, principal, runtime.resumes
         )
         return JSONResponse(status_code=status, content=payload)
 

@@ -363,10 +363,12 @@ class InterviewService:
     def vault(self) -> AudioVault:
         return self._vault
 
-    @staticmethod
-    def _assert_logged_in(principal: Principal) -> None:
+    def _assert_logged_in(self, principal: Principal) -> None:
         if principal is None or principal.anonymous or not principal.user_id:
             raise ApiError(ErrorCode.UNAUTHORIZED, "需要登录", 401)
+        allowed = self._settings.student_feature_allowed_roles or ("student",)
+        if principal.role.value not in allowed:
+            raise ApiError(ErrorCode.FORBIDDEN, "当前角色无模拟面试操作权限", 403)
 
     @staticmethod
     def _decode(raw: Dict[str, Any]) -> InterviewRecord:
@@ -461,6 +463,31 @@ class InterviewService:
         logger.info("interview.create id=%s state=round_one mode=%s",
                     record.interview_id[:12], mode)
         return {"interview": record.public(), "next_question": questions[0]}
+
+    def list_mine(self, principal: Principal) -> Dict[str, Any]:
+        """P1-2：列出当前登录学生本人的历史模拟面试记录（按更新时间倒序）。"""
+        self._assert_logged_in(principal)
+        with self.lock:
+            rows = [
+                raw for raw in self._kv.items().values()
+                if str(raw.get("user_id", "")) == principal.user_id
+            ]
+        rows.sort(key=lambda item: int(item.get("updated_at", 0) or 0), reverse=True)
+        items = []
+        for raw in rows:
+            rec = self._decode(raw)
+            overall = rec.report.get("overall_score") if isinstance(rec.report, dict) else None
+            items.append({
+                "interview_id": rec.interview_id,
+                "resume_id": rec.resume_id,
+                "mode": rec.mode,
+                "state": rec.state,
+                "round": rec.round,
+                "overall_score": overall,
+                "created_at": rec.created_at,
+                "updated_at": rec.updated_at,
+            })
+        return {"items": items, "total": len(items)}
 
     def get(self, interview_id: str, principal: Principal) -> Dict[str, Any]:
         self._assert_logged_in(principal)

@@ -6,8 +6,8 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
 
 from app.schemas.common import to_dict  # noqa: F401  (重导出，保持 R-01 调用方不变)
 
@@ -38,10 +38,26 @@ if _HAS_PYDANTIC:
         grade: Optional[str] = Field(
             default=None, max_length=16, description="可选年级：大一/大二/大三/大四/研究生"
         )
+        invite_code: Optional[str] = Field(
+            default=None, max_length=64, description="教师注册邀请码（仅教师角色需要）"
+        )
 
     class LoginRequest(BaseModel):
         account: str = Field(..., min_length=3, max_length=64, description="登录账号")
         password: str = Field(..., min_length=1, max_length=128, description="登录口令")
+
+    class ChangePasswordRequest(BaseModel):
+        old_password: str = Field(..., min_length=1, max_length=128, description="当前密码")
+        new_password: str = Field(..., min_length=8, max_length=128, description="新密码，8-128 位含字母与数字")
+
+    class ResetPasswordRequest(BaseModel):
+        account: str = Field(..., min_length=3, max_length=64, description="待重置密码的学生账号")
+        new_password: str = Field(..., min_length=8, max_length=128, description="新密码，8-128 位含字母与数字")
+
+    class BatchImportRequest(BaseModel):
+        students: List[Dict[str, Any]] = Field(
+            ..., min_length=1, max_length=200, description="待批量导入的学生列表（单批最多 200 人）"
+        )
 
 else:
 
@@ -53,8 +69,23 @@ else:
         role: str = "student"
         email: Optional[str] = None
         grade: Optional[str] = None
+        invite_code: Optional[str] = None
 
     @dataclass
     class LoginRequest:  # type: ignore[no-redef]
         account: str
         password: str
+
+    @dataclass
+    class ChangePasswordRequest:  # type: ignore[no-redef]
+        old_password: str
+        new_password: str
+
+    @dataclass
+    class ResetPasswordRequest:  # type: ignore[no-redef]
+        account: str
+        new_password: str
+
+    @dataclass
+    class BatchImportRequest:  # type: ignore[no-redef]
+        students: List[Dict[str, Any]] = field(default_factory=list)

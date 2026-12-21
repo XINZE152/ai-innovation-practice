@@ -34,11 +34,13 @@
           </select>
           <button class="ghost" type="button" id="add-btn" style="margin-top:10px">加入列表</button>
           <ul class="list" id="draft-list"></ul>
+          <label for="available_period">可实习时间段（可选，供人岗推荐时间匹配）</label>
+          <input id="available_period" type="text" maxlength="100" placeholder="例如 2027-03-01 至 2027-06-30">
           <label>
             <input id="export_authorized" type="checkbox" style="width:auto">
             允许向企业导出本人简历（默认关闭）
           </label>
-          <p class="muted">导出授权默认为 false；老师批量下载时逐份校验，未授权不打包。</p>
+          <p class="muted">导出授权默认为 false；老师预览定制简历与批量下载时均逐份校验，未授权不展示、不打包。</p>
           <button class="primary" type="submit" id="submit-btn">保存自评</button>
           <div class="msg" id="msg"></div>
         </form>
@@ -121,8 +123,21 @@
           var skills = res.data.skills || [];
           API.showMessage(document.getElementById('list-msg'),
             '共 ' + (res.data.total || 0) + ' 条；导出授权：' +
-            (res.data.export_authorized ? '已开启' : '未开启'), false);
+            (res.data.export_authorized ? '已开启' : '未开启') +
+            (res.data.available_period ? '；可实习时间：' + String(res.data.available_period) : ''), false);
           document.getElementById('export_authorized').checked = !!res.data.export_authorized;
+          document.getElementById('available_period').value = String(res.data.available_period || '');
+          // P0-3：回填已有技能到编辑草稿，防止仅改授权开关或新增单个技能时整表清空旧数据
+          draft = skills.map(function (item) {
+            var row = {
+              skill_name: String(item.skill_name || ''),
+              level: Number(item.level || 0),
+              source: 'self_assessment'
+            };
+            if (item.note) { row.note = String(item.note); }
+            return row;
+          });
+          renderDraft();
           if (!skills.length) {
             var li = document.createElement('li');
             li.className = 'empty-state';
@@ -252,11 +267,13 @@
       }
 
       document.addEventListener('DOMContentLoaded', function () {
-        Auth.initNav(true);
+        Auth.initNav(true, {
+          allowedRoles: ['student'],
+          onUser: function () { loadProfile(); }
+        });
         if (window.CareerUI && window.CareerUI.renderStepper) {
           window.CareerUI.renderStepper(document.getElementById('student-stepper'), 'profile');
         }
-        loadProfile();
         renderQuiz();
         document.getElementById('quiz-load-btn').addEventListener('click', renderQuiz);
         document.getElementById('quiz-skill').addEventListener('change', renderQuiz);
@@ -282,9 +299,11 @@
         ev.preventDefault();
         var msg = document.getElementById('msg');
         var btn = document.getElementById('submit-btn');
+        var periodVal = document.getElementById('available_period').value.trim();
         var payload = {
           skills: draft.slice(),
-          export_authorized: document.getElementById('export_authorized').checked
+          export_authorized: document.getElementById('export_authorized').checked,
+          available_period: periodVal || null
         };
         window.CareerUI.setLoading(btn, true);
         API.showMessage(msg, '保存中…', false);
@@ -292,8 +311,6 @@
           window.CareerUI.setLoading(btn, false);
           if (res.ok) {
             API.showMessage(msg, '保存成功。', false);
-            draft = [];
-            renderDraft();
             loadProfile();
           } else {
             API.showMessage(msg, '保存失败：' + (res.message || res.code), true);

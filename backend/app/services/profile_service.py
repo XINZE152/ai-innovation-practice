@@ -141,10 +141,12 @@ class ProfileService:
         self._kv = JsonKVStore(settings.profile_file, "profiles")
         self.lock = self._kv.lock
 
-    @staticmethod
-    def _assert_logged_in(principal: Principal) -> None:
+    def _assert_logged_in(self, principal: Principal) -> None:
         if principal is None or principal.anonymous or not principal.user_id:
             raise ApiError(ErrorCode.UNAUTHORIZED, "需要登录", 401)
+        allowed = self._settings.student_feature_allowed_roles or ("student",)
+        if principal.role.value not in allowed:
+            raise ApiError(ErrorCode.FORBIDDEN, "当前角色无技能自评权限", 403)
 
     @staticmethod
     def _decode(raw: Dict[str, Any]) -> List[Dict[str, Any]]:

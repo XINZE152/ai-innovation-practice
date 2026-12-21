@@ -51,7 +51,35 @@
     (function () {
       'use strict';
       document.addEventListener('DOMContentLoaded', function () {
-        if (window.CareerAuth) { window.CareerAuth.initNav(false); }
+        if (!window.CareerAuth) { return; }
+        window.CareerAuth.initNav(false, {
+          onUser: function (data) {
+            var role = data && data.role;
+            if (role !== 'teacher' && role !== 'alumnus') { return; }
+            var quick = document.querySelector('.hero .quick');
+            if (!quick) { return; }
+            quick.textContent = '';
+            var links = role === 'teacher'
+              ? [
+                  { href: '/me.html', text: '进入教师工作台' },
+                  { href: '/jobs.html', text: '浏览 / 录入企业需求' },
+                  { href: '/skills.html', text: '分析岗位技能' },
+                  { href: '/explore.html', text: '毕业去向地图' }
+                ]
+              : [
+                  { href: '/jobs.html', text: '浏览 / 录入企业需求' },
+                  { href: '/skills.html', text: '分析岗位技能' },
+                  { href: '/explore.html', text: '毕业去向地图' },
+                  { href: '/me.html', text: '我的账号' }
+                ];
+            links.forEach(function (item) {
+              var a = document.createElement('a');
+              a.href = item.href;
+              a.textContent = item.text;
+              quick.appendChild(a);
+            });
+          }
+        });
       });
     })();
   </script>

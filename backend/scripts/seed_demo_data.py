@@ -208,6 +208,7 @@ def _seed(data_dir: Path) -> int:
         "LLM_PROVIDER": "mock",
         "VOICE_PROVIDER": "mock",
         "PDF_ENGINE": "playwright",
+        "ALLOW_PUBLIC_TEACHER_REGISTRATION": "true",
         "APP_ENV": "demo",
     }
     for key, name in ENV_PATHS.items():

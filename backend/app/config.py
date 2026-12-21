@@ -45,6 +45,10 @@ _ENV_KEYS = (
     # D5：前端静态目录、usage_event 导出角色范围（均为非凭证）
     "FRONTEND_DIR",
     "USAGE_EXPORT_ALLOWED_ROLES",
+    # P0/P1：教师注册邀请码与角色隔离配置
+    "TEACHER_INVITE_CODE",
+    "ALLOW_PUBLIC_TEACHER_REGISTRATION",
+    "STUDENT_FEATURE_ALLOWED_ROLES",
 )
 
 
@@ -61,12 +65,18 @@ class Settings:
     stt_api_key: str = ""
     tts_api_key: str = ""
     app_env: str = "dev"
-    token_ttl_seconds: int = 3600
+    # P1-5：放宽默认会话有效期至 8 小时，避免实测写简历或面试中途被 401 踢出
+    token_ttl_seconds: int = 28800
     pbkdf2_iterations: int = 200_000
     login_rate_limit: int = 10
     login_rate_window_seconds: int = 60
     # 「每个师生」范围：T-02（Q6）未确认前为空元组 = 通用注册，不写死「仅限师生」
     registration_allowed_roles: Tuple[str, ...] = ()
+    # P0-1：教师注册邀请码（非空时注册 teacher 必须匹配；为空且未开启公开注册则拒绝）
+    teacher_invite_code: str = ""
+    allow_public_teacher_registration: bool = False
+    # P0-5：学生专属功能（自评/简历/面试）允许角色，默认仅 student，可配置为 student,teacher 便于演示
+    student_feature_allowed_roles: Tuple[str, ...] = ("student",)
     # D2：JSON 文件持久化路径（相对路径以工作区根为基准）
     users_file: str = "backend/.data/users.json"
     jobs_file: str = "backend/.data/jobs.json"
@@ -176,13 +186,21 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
         stt_api_key=merged.get("STT_API_KEY", "").strip(),
         tts_api_key=merged.get("TTS_API_KEY", "").strip(),
         app_env=merged.get("APP_ENV", "dev").strip() or "dev",
-        token_ttl_seconds=_as_int(merged, "TOKEN_TTL_SECONDS", 3600),
+        token_ttl_seconds=_as_int(merged, "TOKEN_TTL_SECONDS", 28800),
         pbkdf2_iterations=_as_int(merged, "PBKDF2_ITERATIONS", 200_000),
         login_rate_limit=_as_int(merged, "LOGIN_RATE_LIMIT", 10),
         login_rate_window_seconds=_as_int(
             merged, "LOGIN_RATE_WINDOW_SECONDS", 60
         ),
         registration_allowed_roles=_as_roles(merged, "REGISTRATION_ALLOWED_ROLES"),
+        teacher_invite_code=merged.get("TEACHER_INVITE_CODE", "").strip(),
+        allow_public_teacher_registration=(
+            merged.get("ALLOW_PUBLIC_TEACHER_REGISTRATION", "").strip().lower()
+            in ("1", "true", "yes", "on")
+        ),
+        student_feature_allowed_roles=(
+            _as_roles(merged, "STUDENT_FEATURE_ALLOWED_ROLES") or ("student",)
+        ),
         users_file=merged.get("USERS_FILE", "backend/.data/users.json").strip()
         or "backend/.data/users.json",
         jobs_file=merged.get("JOBS_FILE", "backend/.data/jobs.json").strip()

@@ -79,6 +79,7 @@ class D7RiskCheckTests(unittest.TestCase):
             interviews_file=str(self.data_dir / "interviews.json"),
             audio_temp_dir=str(self.data_dir / "audio_tmp"),
             usage_events_file=str(self.data_dir / "usage_events.json"),
+            allow_public_teacher_registration=True,
             # voice_provider 用默认 mock：正是取证前的真实形态
         )
         self.app = create_app(self.settings)

@@ -61,7 +61,7 @@ class R01AuthTests(TempDataMixin, unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["code"], SUCCESS_CODE)
         self.assertEqual(body["data"]["token_type"], "bearer")
-        self.assertEqual(body["data"]["expires_in"], 3600)
+        self.assertEqual(body["data"]["expires_in"], 28800)
         token = body["data"]["access_token"]
         self.assertEqual(token.count("."), 1)
 
@@ -163,7 +163,7 @@ class R01AuthTests(TempDataMixin, unittest.TestCase):
                 "LLM_API_KEY": secrets.token_hex(16),
             }
         )
-        self.assertEqual(settings.token_ttl_seconds, 3600)
+        self.assertEqual(settings.token_ttl_seconds, 28800)
         self.assertEqual(settings.registration_allowed_roles, ())
         self.assertEqual(settings.llm_provider, "mock")
         self.assertEqual(settings.users_file, "backend/.data/users.json")

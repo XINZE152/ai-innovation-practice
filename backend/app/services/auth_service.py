@@ -61,6 +61,7 @@ class RegisterInput:
     role: Role
     email: Optional[str]
     grade: Optional[str] = None
+    invite_code: Optional[str] = None
 
 
 def validate_register_payload(raw: Any) -> RegisterInput:
@@ -119,6 +120,9 @@ def validate_register_payload(raw: Any) -> RegisterInput:
             )
         grade = grade_text
 
+    invite_raw = raw.get("invite_code")
+    invite_code = str(invite_raw).strip() if invite_raw is not None and str(invite_raw).strip() else None
+
     return RegisterInput(
         account=account.lower(),
         password=password,
@@ -126,6 +130,7 @@ def validate_register_payload(raw: Any) -> RegisterInput:
         role=role,
         email=email,
         grade=grade,
+        invite_code=invite_code,
     )
 
 
@@ -316,6 +321,26 @@ class JsonUserStore:
             self._by_id[record.user_id] = record
             self._kv.put(record.user_id, self._encode(record))
 
+    def update_password(self, user_id: str, new_password_hash: str) -> Optional[UserRecord]:
+        with self.lock:
+            existing = self._by_id.get(user_id)
+            if existing is None:
+                return None
+            updated = UserRecord(
+                user_id=existing.user_id,
+                account=existing.account,
+                display_name=existing.display_name,
+                role=existing.role,
+                email=existing.email,
+                password_hash=new_password_hash,
+                created_at=existing.created_at,
+                grade=existing.grade,
+            )
+            self._by_account[updated.account] = updated
+            self._by_id[updated.user_id] = updated
+            self._kv.put(updated.user_id, self._encode(updated))
+            return updated
+
 
 class AuthService:
     def __init__(self, settings: Settings, events: Any = None) -> None:
@@ -360,6 +385,23 @@ class AuthService:
                 "当前注册范围不包含该角色（范围待 Q6 确认）",
                 403,
             )
+        # P0-1：收紧教师注册，防止外网任意自助注册教师账号
+        if data.role == Role.TEACHER:
+            expected_code = self._settings.teacher_invite_code
+            if expected_code:
+                provided = data.invite_code or ""
+                if not hmac.compare_digest(provided, expected_code):
+                    raise ApiError(
+                        ErrorCode.FORBIDDEN,
+                        "教师注册需要有效的邀请码",
+                        403,
+                    )
+            elif not self._settings.allow_public_teacher_registration:
+                raise ApiError(
+                    ErrorCode.FORBIDDEN,
+                    "当前未开放公开教师注册，请联系管理员获取教师邀请码",
+                    403,
+                )
         with self._store.lock:
             if self._store.get_by_account(data.account) is not None:
                 raise ApiError(ErrorCode.USER_ALREADY_EXISTS, "账号已注册", 409)
@@ -397,6 +439,8 @@ class AuthService:
             logger.info("auth.login_failed account=%s", _mask(account))
             # 账号不存在与密码错误使用同一文案，避免账号枚举
             raise ApiError(ErrorCode.INVALID_CREDENTIALS, "账号或密码错误", 401)
+        # P1-4：幂等补记 register 事件，确保教师批量导入的学生仅在实际登录后才计入 Q5
+        self.record_register_event(record.user_id)
         token = self._tokens.issue(record.user_id, record.role)
         logger.info("auth.login_ok account=%s", _mask(account))
         return {
@@ -413,3 +457,132 @@ class AuthService:
         if record is None:
             raise ApiError(ErrorCode.UNAUTHORIZED, "用户不存在", 401)
         return {"user": record.public(), "role": principal.role.value}
+
+    @staticmethod
+    def _validate_new_password(value: Any) -> str:
+        if not isinstance(value, str) or not (PASSWORD_MIN <= len(value) <= PASSWORD_MAX):
+            raise ApiError(ErrorCode.INVALID_PARAM, "新密码长度须为 8-128", 422)
+        if not re.search(r"[A-Za-z]", value) or not re.search(r"\d", value):
+            raise ApiError(ErrorCode.INVALID_PARAM, "新密码须同时包含字母和数字", 422)
+        return value
+
+    def change_password(self, raw: Any, principal: Principal) -> Dict[str, Any]:
+        """P1-3：当前登录用户修改本人密码。"""
+        if principal is None or principal.anonymous or not principal.user_id:
+            raise ApiError(ErrorCode.UNAUTHORIZED, "需要登录", 401)
+        if not isinstance(raw, dict):
+            raise ApiError(ErrorCode.INVALID_PARAM, "请求体必须是 JSON 对象", 422)
+        old_password = raw.get("old_password")
+        if not isinstance(old_password, str) or not old_password:
+            raise ApiError(ErrorCode.INVALID_PARAM, "当前密码不能为空", 422)
+        new_password = self._validate_new_password(raw.get("new_password"))
+        if old_password == new_password:
+            raise ApiError(ErrorCode.INVALID_PARAM, "新密码不能与当前密码相同", 422)
+        record = self._store.get_by_id(principal.user_id)
+        if record is None:
+            raise ApiError(ErrorCode.UNAUTHORIZED, "用户不存在", 401)
+        if not verify_password(old_password, record.password_hash):
+            raise ApiError(ErrorCode.INVALID_CREDENTIALS, "当前密码错误", 401)
+        new_hash = hash_password(new_password, self._settings.pbkdf2_iterations)
+        self._store.update_password(record.user_id, new_hash)
+        logger.info("auth.change_password account=%s", _mask(record.account))
+        return {"updated": True}
+
+    def reset_student_password(self, raw: Any, principal: Principal) -> Dict[str, Any]:
+        """P1-3：教师重置学生密码（仅限 student 角色，防止越权改教师密码）。"""
+        if principal is None or principal.anonymous or not principal.user_id:
+            raise ApiError(ErrorCode.UNAUTHORIZED, "需要登录", 401)
+        if principal.role != Role.TEACHER:
+            raise ApiError(ErrorCode.FORBIDDEN, "仅教师角色可重置学生密码", 403)
+        if not isinstance(raw, dict):
+            raise ApiError(ErrorCode.INVALID_PARAM, "请求体必须是 JSON 对象", 422)
+        account = str(raw.get("account") or "").strip().lower()
+        if not account:
+            raise ApiError(ErrorCode.INVALID_PARAM, "学生账号不能为空", 422)
+        new_password = self._validate_new_password(raw.get("new_password"))
+        record = self._store.get_by_account(account)
+        if record is None:
+            raise ApiError(ErrorCode.INVALID_PARAM, "目标学生账号不存在", 404)
+        if record.role != Role.STUDENT:
+            raise ApiError(ErrorCode.FORBIDDEN, "仅允许重置学生账号密码", 403)
+        new_hash = hash_password(new_password, self._settings.pbkdf2_iterations)
+        self._store.update_password(record.user_id, new_hash)
+        logger.info(
+            "auth.reset_password actor=%s target=%s",
+            principal.user_id[:12], _mask(record.account),
+        )
+        return {"account": record.account, "display_name": record.display_name, "updated": True}
+
+    def batch_import_students(self, raw: Any, principal: Principal) -> Dict[str, Any]:
+        """P1-4：教师批量导入学生账号，不写入 Q5 register 事件（避免未登录僵尸号污染取证）。"""
+        if principal is None or principal.anonymous or not principal.user_id:
+            raise ApiError(ErrorCode.UNAUTHORIZED, "需要登录", 401)
+        if principal.role != Role.TEACHER:
+            raise ApiError(ErrorCode.FORBIDDEN, "仅教师角色可批量导入学生", 403)
+        if not isinstance(raw, dict):
+            raise ApiError(ErrorCode.INVALID_PARAM, "请求体必须是 JSON 对象", 422)
+        students = raw.get("students")
+        if not isinstance(students, list) or not (1 <= len(students) <= 200):
+            raise ApiError(ErrorCode.INVALID_PARAM, "students 须为 1-200 人的数组", 422)
+
+        created = 0
+        skipped = 0
+        failed = 0
+        results: List[Dict[str, Any]] = []
+        for item in students:
+            if not isinstance(item, dict):
+                failed += 1
+                results.append({"account": "", "status": "fail", "reason": "条目必须为对象"})
+                continue
+            forced = dict(item)
+            forced["role"] = Role.STUDENT.value
+            try:
+                data = validate_register_payload(forced)
+            except ApiError as exc:
+                failed += 1
+                results.append({
+                    "account": str(item.get("account") or "").strip().lower(),
+                    "status": "fail",
+                    "reason": exc.message,
+                })
+                continue
+            with self._store.lock:
+                if self._store.get_by_account(data.account) is not None:
+                    skipped += 1
+                    results.append({
+                        "account": data.account,
+                        "status": "skip",
+                        "reason": "账号已注册",
+                    })
+                    continue
+                record = UserRecord(
+                    user_id="usr_" + secrets.token_hex(8),
+                    account=data.account,
+                    display_name=data.display_name,
+                    role=Role.STUDENT,
+                    email=data.email,
+                    password_hash=hash_password(
+                        data.password, self._settings.pbkdf2_iterations
+                    ),
+                    created_at=int(time.time()),
+                    grade=data.grade,
+                )
+                self._store.insert(record)
+            created += 1
+            results.append({
+                "account": data.account,
+                "user_id": record.user_id,
+                "status": "ok",
+                "reason": "",
+            })
+        logger.info(
+            "auth.batch_import actor=%s created=%d skipped=%d failed=%d",
+            principal.user_id[:12], created, skipped, failed,
+        )
+        return {
+            "created": created,
+            "skipped": skipped,
+            "failed": failed,
+            "total": len(students),
+            "results": results,
+        }

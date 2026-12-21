@@ -28,22 +28,28 @@
           <label for="password">密码（至少 8 位，含字母与数字）</label>
           <input id="password" name="password" type="password" maxlength="128" required>
           <label for="display_name">显示名称</label>
-          <input id="display_name" name="display_name" type="text" maxlength="64" required>
+          <input id="display_name" name="display_name" type="text" maxlength="32" required>
           <label for="role">角色</label>
           <select id="role" name="role">
             <option value="student">学生</option>
-            <option value="teacher">教师</option>
             <option value="alumnus">校友</option>
+            <option value="teacher">教师（需邀请码）</option>
           </select>
-          <label for="grade">年级（学生可选，用于低年级引导）</label>
-          <select id="grade" name="grade">
-            <option value="">暂不填写</option>
-            <option value="大一">大一</option>
-            <option value="大二">大二</option>
-            <option value="大三">大三</option>
-            <option value="大四">大四</option>
-            <option value="研究生">研究生</option>
-          </select>
+          <div id="invite-code-wrap" hidden>
+            <label for="invite_code">教师注册邀请码</label>
+            <input id="invite_code" name="invite_code" type="text" maxlength="64" placeholder="请联系课程负责人获取教师邀请码">
+          </div>
+          <div id="grade-wrap">
+            <label for="grade">年级（学生可选，用于低年级引导）</label>
+            <select id="grade" name="grade">
+              <option value="">暂不填写</option>
+              <option value="大一">大一</option>
+              <option value="大二">大二</option>
+              <option value="大三">大三</option>
+              <option value="大四">大四</option>
+              <option value="研究生">研究生</option>
+            </select>
+          </div>
           <label for="email">邮箱（可选）</label>
           <input id="email" name="email" type="email" maxlength="128">
           <button class="primary" type="submit" id="submit-btn">注册</button>
@@ -52,7 +58,7 @@
       </section>
       <section class="card">
         <h2>说明</h2>
-        <p class="muted">账号与显示名称将用于简历与推荐。「每个师生」的注册范围仍待项目负责人 / 评审方确认（Q6），当前为通用注册。</p>
+        <p class="muted">账号与显示名称将用于简历与推荐。学生与校友可直接注册；教师账号涉及全班学情查看与数据导出，需凭教师邀请码注册或由管理员预置。</p>
         <p class="muted">已有账号？<a href="/login.html">前往登录</a></p>
       </section>
     </div>
@@ -66,21 +72,51 @@
     (function () {
       'use strict';
       var API = window.CareerAPI, Auth = window.CareerAuth;
-      document.addEventListener('DOMContentLoaded', function () { Auth.initNav(false); });
+
+      function syncRoleFields() {
+        var role = document.getElementById('role').value;
+        var inviteWrap = document.getElementById('invite-code-wrap');
+        var inviteInput = document.getElementById('invite_code');
+        var gradeWrap = document.getElementById('grade-wrap');
+        if (role === 'teacher') {
+          inviteWrap.removeAttribute('hidden');
+          inviteInput.setAttribute('required', 'required');
+        } else {
+          inviteWrap.setAttribute('hidden', '');
+          inviteInput.removeAttribute('required');
+          inviteInput.value = '';
+        }
+        if (role === 'student') {
+          gradeWrap.removeAttribute('hidden');
+        } else {
+          gradeWrap.setAttribute('hidden', '');
+          document.getElementById('grade').value = '';
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        Auth.initNav(false);
+        syncRoleFields();
+        document.getElementById('role').addEventListener('change', syncRoleFields);
+      });
+
       document.getElementById('register-form').addEventListener('submit', function (ev) {
         ev.preventDefault();
         var msg = document.getElementById('msg');
         var btn = document.getElementById('submit-btn');
+        var role = document.getElementById('role').value;
         var payload = {
           account: document.getElementById('account').value.trim(),
           password: document.getElementById('password').value,
           display_name: document.getElementById('display_name').value.trim(),
-          role: document.getElementById('role').value
+          role: role
         };
         var grade = document.getElementById('grade').value;
-        if (grade) { payload.grade = grade; }
+        if (role === 'student' && grade) { payload.grade = grade; }
         var email = document.getElementById('email').value.trim();
         if (email) { payload.email = email; }
+        var inviteCode = document.getElementById('invite_code').value.trim();
+        if (role === 'teacher' && inviteCode) { payload.invite_code = inviteCode; }
         window.CareerUI.setLoading(btn, true);
         API.showMessage(msg, '提交中…', false);
         Auth.register(payload).then(function (res) {
@@ -88,6 +124,7 @@
           if (res.ok) {
             API.showMessage(msg, '注册成功，请前往登录页。', false);
             document.getElementById('register-form').reset();
+            syncRoleFields();
           } else {
             API.showMessage(msg, '注册失败：' + (res.message || res.code), true);
           }

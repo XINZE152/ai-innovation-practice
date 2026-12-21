@@ -1,4 +1,4 @@
-"""二/6 模拟面试路由（D3-01）：框架无关 handler + FastAPI 适配层。
+"""二/6 模拟面试路由（D3-01；P0-5 角色收窄；P1-2 历史面试列表）：框架无关 handler + FastAPI 适配层。
 
 音频上传按 3.2.1 裁剪后四原则：录音前单独授权、音频不进审计、
 临时文件限期删除、生产门禁 fail-closed；密钥不进代码/日志。
@@ -27,6 +27,10 @@ def create_interview_handler(payload: Any, principal: Any, service: Any) -> Resp
     return 201, success(service.create(to_dict(payload), principal))
 
 
+def list_interviews_handler(principal: Any, service: Any) -> Response:
+    return 200, success(service.list_mine(principal))
+
+
 def get_interview_handler(interview_id: Any, principal: Any, service: Any) -> Response:
     return 200, success(service.get(interview_id, principal))
 
@@ -53,8 +57,9 @@ def attach_routes(app: Any, runtime: Any) -> None:
     from fastapi.responses import JSONResponse
 
     router = APIRouter(prefix="/api/v1/interviews", tags=["D3-06 interviews"])
-    write_dep = require(Permission.INTERVIEW_WRITE_SELF, runtime.tokens)
-    read_dep = require(Permission.INTERVIEW_READ_SELF, runtime.tokens)
+    allowed_roles = runtime.settings.student_feature_allowed_roles
+    write_dep = require(Permission.INTERVIEW_WRITE_SELF, runtime.tokens, allowed_roles)
+    read_dep = require(Permission.INTERVIEW_READ_SELF, runtime.tokens, allowed_roles)
 
     def current_user(
         authorization: str | None = Header(default=None, alias="Authorization")
@@ -72,6 +77,13 @@ def attach_routes(app: Any, runtime: Any) -> None:
     ):
         status, payload = dispatch(
             create_interview_handler, body, principal, runtime.interviews
+        )
+        return JSONResponse(status_code=status, content=payload)
+
+    @router.get("/mine", response_model=Envelope)
+    def list_my_interviews(principal: Principal = Depends(reading_user)):
+        status, payload = dispatch(
+            list_interviews_handler, principal, runtime.interviews
         )
         return JSONResponse(status_code=status, content=payload)
 

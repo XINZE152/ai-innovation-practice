@@ -61,6 +61,16 @@
         <div class="msg" id="list-msg"></div>
         <ul class="list" id="job-list"></ul>
       </section>
+
+      <section class="card span-2">
+        <div class="status-head">
+          <h2>全站企业需求池（师生 / 校友共建）</h2>
+          <button class="ghost" type="button" id="refresh-all-btn">刷新岗位池</button>
+        </div>
+        <p class="muted">所有老师、同学和校友录入的企业需求均在此共享，点击即可直接进行 AI 技能分析。</p>
+        <div class="msg" id="all-list-msg"></div>
+        <ul class="list" id="all-job-list"></ul>
+      </section>
     </div>
   </main>
 
@@ -159,6 +169,64 @@
         });
       }
 
+      var ROLE_MAP = { teacher: '教师录入', student: '学生录入', alumnus: '校友录入' };
+
+      function renderAllJobs(items) {
+        var ul = document.getElementById('all-job-list');
+        ul.textContent = '';
+        if (!items || !items.length) {
+          var empty = document.createElement('li');
+          empty.className = 'muted';
+          empty.textContent = '公共岗位池暂无记录，欢迎录入第一条真实企业需求。';
+          ul.appendChild(empty);
+          return;
+        }
+        items.forEach(function (job) {
+          var li = document.createElement('li');
+          var title = document.createElement('strong');
+          title.textContent = String(job.company_name || '') + ' · ' + String(job.position_name || '');
+          li.appendChild(title);
+          var badge = document.createElement('span');
+          badge.className = 'gap-pill gap-pill-ok';
+          badge.style.marginLeft = '8px';
+          badge.textContent = ROLE_MAP[job.creator_role] || String(job.creator_role || '');
+          li.appendChild(badge);
+          var meta = document.createElement('div');
+          meta.className = 'muted';
+          meta.textContent = '可实习时间：' + String(job.internship_period || '未提供');
+          li.appendChild(meta);
+          var jd = document.createElement('div');
+          jd.className = 'muted';
+          var text = String(job.jd_text || '');
+          jd.textContent = text.length > 140 ? text.slice(0, 140) + '…' : text;
+          li.appendChild(jd);
+          var btn = document.createElement('button');
+          btn.className = 'ghost';
+          btn.type = 'button';
+          btn.textContent = '用这条 JD 分析';
+          btn.style.marginTop = '6px';
+          btn.addEventListener('click', function () {
+            try { sessionStorage.setItem(SAMPLE_JD_KEY, text); }
+            catch (e) { /* 忽略 */ }
+            window.location.assign('/skills.html');
+          });
+          li.appendChild(btn);
+          ul.appendChild(li);
+        });
+      }
+
+      function loadAllJobs() {
+        var msg = document.getElementById('all-list-msg');
+        API.get('/api/v1/jobs').then(function (res) {
+          if (res.ok) {
+            renderAllJobs(res.data.items || []);
+            API.showMessage(msg, '共 ' + (res.data.total || 0) + ' 条共享需求', false);
+          } else {
+            API.showMessage(msg, '岗位池加载失败：' + (res.message || res.code), true);
+          }
+        });
+      }
+
       function loadJobs() {
         var msg = document.getElementById('list-msg');
         API.get('/api/v1/jobs/mine').then(function (res) {
@@ -222,10 +290,12 @@
         Auth.initNav(true);
         renderSamples();
         loadJobs();
+        loadAllJobs();
         window.CareerUI.attachCounter(document.getElementById('jd_text'), 30, 20000);
         document.getElementById('jd-parse-btn').addEventListener('click', parseAndFillJd);
       });
       document.getElementById('refresh-btn').addEventListener('click', loadJobs);
+      document.getElementById('refresh-all-btn').addEventListener('click', loadAllJobs);
       document.getElementById('job-form').addEventListener('submit', function (ev) {
         ev.preventDefault();
         var msg = document.getElementById('msg');
@@ -245,6 +315,7 @@
             API.showMessage(msg, '录入成功。', false);
             document.getElementById('job-form').reset();
             loadJobs();
+            loadAllJobs();
           } else {
             API.showMessage(msg, '录入失败：' + (res.message || res.code), true);
           }

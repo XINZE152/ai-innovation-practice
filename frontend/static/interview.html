@@ -69,6 +69,10 @@
           <button type="button" class="mode-btn" id="mode-video" data-mode="video">轻视频模式</button>
         </div>
 
+        <label for="interview-picker">我的历史面试记录（跨设备 / 刷新后可直接回看）</label>
+        <select id="interview-picker" aria-label="选择历史面试记录" style="margin-bottom:6px">
+          <option value="">选择历史面试记录…</option>
+        </select>
         <label for="interview-id">已有面试记录（可选，用于继续 / 回看）</label>
         <div class="row">
           <input id="interview-id" type="text" maxlength="32" placeholder="可留空，新建时自动生成">
@@ -512,15 +516,59 @@
         API.showMessage(msgEl, '正在用浏览器语音朗读当前问题。', false);
       }
 
+      function loadServerHistory(picker, urlRid) {
+        API.get('/api/v1/resumes/mine').then(function (res) {
+          if (!res.ok || !res.data || !Array.isArray(res.data.items)) { return; }
+          var seen = {};
+          for (var i = 0; i < picker.options.length; i += 1) {
+            if (picker.options[i].value) { seen[picker.options[i].value] = true; }
+          }
+          res.data.items.forEach(function (item) {
+            var rid = String(item.resume_id || '');
+            if (!rid || seen[rid]) { return; }
+            seen[rid] = true;
+            var opt = document.createElement('option');
+            opt.value = rid;
+            opt.textContent = String(item.title || rid) + ' (' + rid.slice(0, 12) + ')';
+            picker.appendChild(opt);
+          });
+          var curInput = document.getElementById('resume-id');
+          if (!urlRid && curInput && !curInput.value && res.data.items.length) {
+            curInput.value = String(res.data.items[0].resume_id || '');
+            picker.value = curInput.value;
+          }
+        });
+        var itvPicker = document.getElementById('interview-picker');
+        if (!itvPicker) { return; }
+        API.get('/api/v1/interviews/mine').then(function (res) {
+          if (!res.ok || !res.data || !Array.isArray(res.data.items)) { return; }
+          res.data.items.forEach(function (item) {
+            var iid = String(item.interview_id || '');
+            if (!iid) { return; }
+            var opt = document.createElement('option');
+            opt.value = iid;
+            var scoreText = (item.overall_score !== null && item.overall_score !== undefined)
+              ? (' · ' + String(item.overall_score) + '分') : '';
+            opt.textContent = iid.slice(0, 12) + ' · ' + String(item.state || '') + ' · 第' + String(item.round || 1) + '面' + scoreText;
+            itvPicker.appendChild(opt);
+          });
+        });
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
-        Auth.initNav(true);
+        var picker = document.getElementById('resume-picker');
+        var params = new URLSearchParams(window.location.search);
+        var urlRid = (params.get('resume_id') || '').trim();
+        Auth.initNav(true, {
+          allowedRoles: ['student'],
+          onUser: function () { loadServerHistory(picker, urlRid); }
+        });
         if (window.CareerUI && window.CareerUI.renderStepper) {
           window.CareerUI.renderStepper(document.getElementById('student-stepper'), 'interview');
         }
         renderLists(null);
         window.CareerUI.attachCounter(document.getElementById('answer-text'), 2, 4000);
 
-        var picker = document.getElementById('resume-picker');
         var recent = (window.CareerUI && window.CareerUI.getRecentResumes) ? window.CareerUI.getRecentResumes() : [];
         recent.forEach(function (item) {
           var opt = document.createElement('option');
@@ -531,9 +579,15 @@
         picker.addEventListener('change', function () {
           if (this.value) { document.getElementById('resume-id').value = this.value; }
         });
+        var itvPicker = document.getElementById('interview-picker');
+        if (itvPicker) {
+          itvPicker.addEventListener('change', function () {
+            if (!this.value) { return; }
+            document.getElementById('interview-id').value = this.value;
+            load();
+          });
+        }
 
-        var params = new URLSearchParams(window.location.search);
-        var urlRid = (params.get('resume_id') || '').trim();
         if (urlRid) {
           document.getElementById('resume-id').value = urlRid;
           picker.value = urlRid;

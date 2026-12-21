@@ -35,6 +35,8 @@ class TempDataMixin:
             audio_temp_dir=str(self.data_dir / "audio_tmp"),
             # D4：批量下载留痕事件文件（指向临时目录，不污染 .data/）
             usage_events_file=str(self.data_dir / "usage_events.json"),
+            # 测试夹具默认放行公开教师注册，便于既有集成用例沿用；安全单测会显式覆写为 False
+            allow_public_teacher_registration=True,
         )
         values.update(overrides)
         return Settings(**values)

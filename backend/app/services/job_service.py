@@ -153,6 +153,11 @@ class JobStore:
             ]
         return sorted(records, key=lambda item: item.created_at, reverse=True)
 
+    def all(self) -> List[JobRecord]:
+        with self.lock:
+            records = list(self._by_id.values())
+        return sorted(records, key=lambda item: item.created_at, reverse=True)
+
     def insert(self, record: JobRecord) -> None:
         with self.lock:
             self._index(record)
@@ -212,4 +217,10 @@ class JobService:
     def mine(self, principal: Principal) -> Dict[str, Any]:
         self._assert_principal(principal, for_create=False)
         records = self._store.by_creator(principal.user_id)
+        return {"items": [record.public() for record in records], "total": len(records)}
+
+    def list_all(self, principal: Principal) -> Dict[str, Any]:
+        """P0-4：公共岗位池，供师生与校友浏览以及教师推荐看板选用全站岗位。"""
+        self._assert_principal(principal, for_create=False)
+        records = self._store.all()
         return {"items": [record.public() for record in records], "total": len(records)}

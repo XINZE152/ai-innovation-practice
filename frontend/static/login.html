@@ -33,7 +33,7 @@
       </section>
       <section class="card">
         <h2>登录后可用</h2>
-        <p class="muted">录入 / 查看企业需求、岗位技能分析、技能自评、简历、语音模拟面试等。没有账号请先<a href="/register.html">注册</a>。</p>
+        <p class="muted">学生登录后可进行技能自评、生成 A4 简历、模拟面试；教师登录后将进入教师工作台管理岗位、查看推荐看板、批量导入学生并导出数据。没有账号请先<a href="/register.html">注册</a>。</p>
         <p class="muted">账号或密码错误时服务端返回统一文案，不区分账号是否存在。</p>
       </section>
     </div>
@@ -47,7 +47,27 @@
     (function () {
       'use strict';
       var API = window.CareerAPI, Auth = window.CareerAuth;
-      document.addEventListener('DOMContentLoaded', function () { Auth.initNav(false); });
+      var params = new URLSearchParams(window.location.search || '');
+      var nextUrl = params.get('next') || '';
+      var isExpired = params.get('expired') === '1';
+
+      function safeNext(raw) {
+        if (!raw || raw.charAt(0) !== '/' || raw.indexOf('//') === 0) { return ''; }
+        if (raw.indexOf('/login.html') === 0 || raw.indexOf('/register.html') === 0) { return ''; }
+        return raw;
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        Auth.initNav(false);
+        if (isExpired) {
+          API.showMessage(
+            document.getElementById('msg'),
+            '登录状态已过期，请重新登录（登录后将自动返回原页面）。',
+            true
+          );
+        }
+      });
+
       document.getElementById('login-form').addEventListener('submit', function (ev) {
         ev.preventDefault();
         var msg = document.getElementById('msg');
@@ -62,7 +82,9 @@
           window.CareerUI.setLoading(btn, false);
           if (res.ok) {
             API.showMessage(msg, '登录成功，正在跳转…', false);
-            window.location.assign('/jobs.html');
+            var role = (res.data && res.data.user && res.data.user.role) || '';
+            var target = safeNext(nextUrl) || (role === 'teacher' ? '/me.html' : '/jobs.html');
+            window.location.assign(target);
           } else {
             API.showMessage(msg, '登录失败：' + (res.message || res.code), true);
           }

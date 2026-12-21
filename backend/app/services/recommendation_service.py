@@ -530,6 +530,18 @@ class RecommendationService:
     def custom_resume(self, raw: Any, principal: Principal) -> Dict[str, Any]:
         self._assert_allowed(principal, "定制简历")
         job_id, student_id = _validate_custom_resume(raw)
+        # P0-2：预览定制简历同样必须校验学生导出授权，避免绕过批量下载的授权闸门
+        self._job_or_404(job_id)
+        student = self._auth.get_public(student_id)
+        if student is None or student.get("role") != "student":
+            raise ApiError(ErrorCode.JOB_NOT_FOUND, "学生不存在", 404)
+        profile = self._profile.get_by_user_id(student_id)
+        if not bool(profile.get("export_authorized", False)):
+            raise ApiError(
+                ErrorCode.FORBIDDEN,
+                "该学生未开启简历导出授权，无法预览定制简历",
+                403,
+            )
         result = self._custom(job_id, student_id)
         result.pop("_required_skills", None)
         logger.info("recommend.custom_resume job=%s", job_id[:12])

@@ -27,13 +27,13 @@
       </section>
       <section class="card">
         <h2>快捷入口</h2>
-        <div class="quick" style="grid-template-columns:1fr 1fr">
+        <div class="quick" id="quick-links" style="grid-template-columns:1fr 1fr">
           <a href="/jobs.html">企业需求</a>
           <a href="/profile.html">技能自评</a>
           <a href="/resume.html">AI 简历</a>
           <a href="/interview.html">模拟面试</a>
         </div>
-        <p class="muted" style="margin-top:12px">AI 简历与语音模拟面试均已上线；语音能力当前为 Mock，转写结果需人工核对，不作为真实面试结论。</p>
+        <p class="muted" id="quick-note" style="margin-top:12px">AI 简历与语音模拟面试均已上线；语音能力当前为 Mock，转写结果需人工核对，不作为真实面试结论。</p>
       </section>
     </div>
 
@@ -83,7 +83,7 @@
         <h2>教师端 · 批量导入学生名单（CSV / Excel 粘贴）</h2>
         <span class="status-badge">仅教师可见</span>
       </div>
-      <p class="muted">支持上传 CSV 文件，或直接从 Excel / WPS 复制多行（账号、姓名、邮箱、年级、初始密码）粘贴到下方输入框。复用现有注册接口逐条创建学生账号，不会退出当前教师登录态。</p>
+      <p class="muted">支持上传 CSV 文件，或直接从 Excel / WPS 复制多行（账号、姓名、邮箱、年级、初始密码）粘贴到下方输入框。通过教师专属批量导入接口创建学生账号，不污染 Q5 真人注册埋点，学生首次登录后自动计入。</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <button class="ghost" type="button" id="import-template-btn">下载 CSV 模板</button>
         <input id="import-file" type="file" accept=".csv,.txt" style="width:auto">
@@ -99,6 +99,56 @@
       </div>
       <div class="msg" id="import-msg"></div>
       <ul class="list" id="import-preview-list" style="margin-top:8px"></ul>
+    </section>
+
+    <section class="card" id="teacher-reset-pwd" hidden style="margin-top:16px">
+      <div class="status-head">
+        <h2>教师端 · 重置学生密码</h2>
+        <span class="status-badge">仅教师可见</span>
+      </div>
+      <p class="muted">仅允许重置学生账号密码（不支持重置教师或校友账号），便于实测期间处理忘记密码。</p>
+      <form id="reset-pwd-form" autocomplete="off">
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <label for="reset-account">学生账号</label>
+            <input id="reset-account" type="text" maxlength="64" required placeholder="例如 20240101">
+          </div>
+          <div style="flex:1;min-width:180px">
+            <label for="reset-new-pwd">新密码（至少 8 位，含字母与数字）</label>
+            <input id="reset-new-pwd" type="text" maxlength="128" required placeholder="例如 Stu2026new">
+          </div>
+        </div>
+        <button class="primary" type="submit" id="reset-pwd-btn" style="margin-top:8px">重置该学生密码</button>
+        <div class="msg" id="reset-pwd-msg"></div>
+      </form>
+    </section>
+
+    <section class="card" id="teacher-usage-export" hidden style="margin-top:16px">
+      <div class="status-head">
+        <h2>教师端 · Q5 使用记录导出（CSV）</h2>
+        <span class="status-badge">仅教师可见</span>
+      </div>
+      <p class="muted">一键导出仅含白名单元数据（event_id / event_type / user_id / timestamp / result）的 UTF-8 CSV，用于结项取证核验。</p>
+      <button class="primary" type="button" id="usage-export-btn">导出 usage_events CSV</button>
+      <div class="msg" id="usage-export-msg"></div>
+    </section>
+
+    <section class="card" id="change-password-card" style="margin-top:16px">
+      <h2>账号安全 · 修改密码</h2>
+      <form id="change-pwd-form" autocomplete="off">
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <label for="old-password">当前密码</label>
+            <input id="old-password" type="password" maxlength="128" required>
+          </div>
+          <div style="flex:1;min-width:180px">
+            <label for="new-password">新密码（至少 8 位，含字母与数字）</label>
+            <input id="new-password" type="password" maxlength="128" required>
+          </div>
+        </div>
+        <button class="ghost" type="submit" id="change-pwd-btn" style="margin-top:8px">确认修改密码</button>
+        <div class="msg" id="change-pwd-msg"></div>
+      </form>
     </section>
   </main>
 
@@ -143,7 +193,7 @@
       function loadJobs() {
         var select = document.getElementById('board-job');
         clearList(select);
-        API.get('/api/v1/jobs/mine').then(function (res) {
+        API.get('/api/v1/jobs').then(function (res) {
           if (!res.ok) {
             API.showMessage(document.getElementById('board-msg'),
               '岗位加载失败：' + (res.message || res.code), true);
@@ -154,9 +204,11 @@
             addOption(select, '', '暂无岗位，请先在「企业需求」录入');
             return;
           }
+          var roleNames = { teacher: '教师', student: '学生', alumnus: '校友' };
           items.forEach(function (job) {
+            var tag = roleNames[job.creator_role] ? (' [' + roleNames[job.creator_role] + '录入]') : '';
             addOption(select, String(job.job_id || ''),
-              String(job.company_name || '') + ' · ' + String(job.position_name || ''));
+              String(job.company_name || '') + ' · ' + String(job.position_name || '') + tag);
           });
           lastJobId = select.value;
         });
@@ -251,9 +303,15 @@
             + ' ｜ 时间段匹配：' + String(item.period_matched);
           li.appendChild(meta);
           ul.appendChild(li);
-          addOption(studentSelect, String(item.user_id || ''),
-            String(item.display_name || item.user_id || ''));
+          // P0-2：仅把已开启导出授权的候选人加入定制简历预览下拉框
+          if (item.export_authorized) {
+            addOption(studentSelect, String(item.user_id || ''),
+              String(item.display_name || item.user_id || ''));
+          }
         });
+        if (!studentSelect.options.length) {
+          addOption(studentSelect, '', '暂无已开启导出授权的候选人');
+        }
         updateSelectedCount();
       }
 
@@ -477,31 +535,37 @@
         var targets = importRows.filter(function (r) { return r.status === 'ready'; });
         if (!targets.length) { API.showMessage(msg, '没有可导入的行', true); return; }
         window.CareerUI.setLoading(btn, true);
-        var okCount = 0, skipCount = 0, failCount = 0;
-        for (var i = 0; i < targets.length; i += 1) {
-          var row = targets[i];
-          var payload = {
-            account: row.account, password: row.password,
-            display_name: row.display_name, role: 'student'
-          };
-          if (row.email) { payload.email = row.email; }
-          if (row.grade) { payload.grade = row.grade; }
-          var res = await API.post('/api/v1/auth/register', payload, { auth: false });
-          if (res.ok) {
-            row.status = 'ok'; row.statusLabel = '创建成功'; row.reason = ''; okCount += 1;
-          } else if (res.status === 409) {
-            row.status = 'skip'; row.statusLabel = '已存在跳过'; row.reason = res.message || '账号已注册'; skipCount += 1;
-          } else {
-            row.status = 'fail'; row.statusLabel = '失败'; row.reason = res.message || res.code || '请求失败'; failCount += 1;
-          }
-          renderImportPreview();
-        }
+        API.showMessage(msg, '正在批量导入学生账号…', false);
+        var payload = {
+          students: targets.map(function (row) {
+            var item = {
+              account: row.account, password: row.password,
+              display_name: row.display_name
+            };
+            if (row.email) { item.email = row.email; }
+            if (row.grade) { item.grade = row.grade; }
+            return item;
+          })
+        };
+        var res = await API.post('/api/v1/auth/batch-import', payload);
         window.CareerUI.setLoading(btn, false);
+        if (!res.ok) {
+          API.showMessage(msg, '批量导入失败：' + (res.message || res.code), true);
+          return;
+        }
+        var results = (res.data && res.data.results) || [];
+        for (var i = 0; i < targets.length; i += 1) {
+          var r = results[i] || { status: 'fail', reason: '未返回结果' };
+          targets[i].status = r.status;
+          targets[i].statusLabel = r.status === 'ok' ? '创建成功' : (r.status === 'skip' ? '已存在跳过' : '失败');
+          targets[i].reason = r.reason || '';
+        }
+        renderImportPreview();
         btn.disabled = true;
         document.getElementById('import-export-btn').disabled = false;
         API.showMessage(msg,
-          '导入完成：成功 ' + String(okCount) + ' 条，已存在跳过 ' + String(skipCount) + ' 条，失败 ' + String(failCount)
-          + ' 条。请及时点击「导出结果 CSV」分发初始密码。', false);
+          '导入完成：成功 ' + String(res.data.created || 0) + ' 条，已存在跳过 ' + String(res.data.skipped || 0)
+          + ' 条，失败 ' + String(res.data.failed || 0) + ' 条。请及时点击「导出结果 CSV」分发初始密码。', false);
       }
 
       function exportImportResult() {
@@ -603,12 +667,64 @@
           ul.textContent = '';
           if (!res.ok) { API.showMessage(msg, '加载失败：' + (res.message || res.code), true); return; }
           var user = res.data.user || {};
+          var role = res.data.role;
           addRow(ul, '显示名称', user.display_name);
           addRow(ul, '账号', user.account);
-          addRow(ul, '角色', res.data.role);
-          addRow(ul, '年级', user.grade);
+          addRow(ul, '角色', Auth.roleLabel ? Auth.roleLabel(role) : role);
+          if (role === 'student') { addRow(ul, '年级', user.grade); }
           addRow(ul, '邮箱', user.email);
-          if (res.data.role === 'teacher') {
+          if (role === 'teacher' || role === 'alumnus') {
+            var ql = document.getElementById('quick-links');
+            var qn = document.getElementById('quick-note');
+            if (ql) {
+              ql.textContent = '';
+              var entries = role === 'teacher'
+                ? [
+                    { href: '/jobs.html', text: '企业需求池' },
+                    { href: '/skills.html', text: '岗位技能分析' },
+                    { href: '#teacher-board', text: '人岗推荐看板' },
+                    { href: '#teacher-import', text: '批量导入学生' }
+                  ]
+                : [
+                    { href: '/jobs.html', text: '企业需求池' },
+                    { href: '/skills.html', text: '岗位技能分析' },
+                    { href: '/explore.html', text: '毕业去向地图' },
+                    { href: '#change-password-card', text: '修改密码' }
+                  ];
+              entries.forEach(function (it) {
+                var a = document.createElement('a');
+                a.href = it.href;
+                a.textContent = it.text;
+                ql.appendChild(a);
+              });
+            }
+            if (qn) {
+              qn.textContent = role === 'teacher'
+                ? '教师工作台已与学生个人自评/简历/面试表单隔离；所有岗位推荐与简历预览均严格校验学生导出授权。'
+                : '欢迎校友录入真实企业实习与校招需求，助力在校学弟学妹明确技能培养方向。';
+            }
+          }
+          document.getElementById('change-pwd-form').addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var cMsg = document.getElementById('change-pwd-msg');
+            var cBtn = document.getElementById('change-pwd-btn');
+            var body = {
+              old_password: document.getElementById('old-password').value,
+              new_password: document.getElementById('new-password').value
+            };
+            window.CareerUI.setLoading(cBtn, true);
+            API.showMessage(cMsg, '提交中…', false);
+            API.post('/api/v1/auth/change-password', body).then(function (r) {
+              window.CareerUI.setLoading(cBtn, false);
+              if (r.ok) {
+                API.showMessage(cMsg, '密码修改成功，下次登录请使用新密码。', false);
+                document.getElementById('change-pwd-form').reset();
+              } else {
+                API.showMessage(cMsg, '修改失败：' + (r.message || r.code), true);
+              }
+            });
+          });
+          if (role === 'teacher') {
             var board = document.getElementById('teacher-board');
             board.removeAttribute('hidden');
             loadJobs();
@@ -669,6 +785,58 @@
             document.getElementById('import-preview-btn').addEventListener('click', parseImportText);
             document.getElementById('import-start-btn').addEventListener('click', runBatchImport);
             document.getElementById('import-export-btn').addEventListener('click', exportImportResult);
+
+            var resetSec = document.getElementById('teacher-reset-pwd');
+            resetSec.removeAttribute('hidden');
+            document.getElementById('reset-pwd-form').addEventListener('submit', function (ev) {
+              ev.preventDefault();
+              var rMsg = document.getElementById('reset-pwd-msg');
+              var rBtn = document.getElementById('reset-pwd-btn');
+              var body = {
+                account: document.getElementById('reset-account').value.trim(),
+                new_password: document.getElementById('reset-new-pwd').value
+              };
+              window.CareerUI.setLoading(rBtn, true);
+              API.showMessage(rMsg, '重置中…', false);
+              API.post('/api/v1/auth/reset-password', body).then(function (r) {
+                window.CareerUI.setLoading(rBtn, false);
+                if (r.ok) {
+                  API.showMessage(rMsg, '已重置学生「' + String(r.data.display_name || r.data.account || '') + '」的登录密码。', false);
+                  document.getElementById('reset-pwd-form').reset();
+                } else {
+                  API.showMessage(rMsg, '重置失败：' + (r.message || r.code), true);
+                }
+              });
+            });
+
+            var usageSec = document.getElementById('teacher-usage-export');
+            usageSec.removeAttribute('hidden');
+            document.getElementById('usage-export-btn').addEventListener('click', function () {
+              var uMsg = document.getElementById('usage-export-msg');
+              var uBtn = document.getElementById('usage-export-btn');
+              window.CareerUI.setLoading(uBtn, true);
+              API.showMessage(uMsg, '正在导出 usage_events CSV…', false);
+              API.get('/api/v1/usage/export').then(function (r) {
+                window.CareerUI.setLoading(uBtn, false);
+                if (!r.ok) {
+                  API.showMessage(uMsg, '导出失败：' + (r.message || r.code), true);
+                  return;
+                }
+                var csvText = String(r.data.csv || '');
+                var blob = new Blob(['\ufeff' + csvText], { type: 'text/csv;charset=utf-8' });
+                var url = URL.createObjectURL(blob);
+                var link = document.createElement('a');
+                link.href = url;
+                link.download = String(r.data.filename || 'usage_events.csv');
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+                var q5State = r.data.q5_three_events_recorded ? '三事件类型已齐全' : '三事件类型尚未齐全';
+                API.showMessage(uMsg,
+                  '导出成功：共 ' + String(r.data.row_count || 0) + ' 条事件（' + q5State + '）。', false);
+              });
+            });
           }
         });
       });

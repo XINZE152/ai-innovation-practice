@@ -45,6 +45,7 @@ class D4RecommendationHttpTests(unittest.TestCase):
             interviews_file=str(data / "interviews.json"),
             audio_temp_dir=str(data / "audio_tmp"),
             usage_events_file=str(data / "usage_events.json"),
+            allow_public_teacher_registration=True,
         )
         self.app = create_app(settings)
 

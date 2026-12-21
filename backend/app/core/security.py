@@ -24,6 +24,7 @@ class Permission(str, Enum):
     # D2：R-02 / R-03
     JOB_CREATE = "job:create"
     JOB_READ_SELF = "job:read:self"
+    JOB_READ_ALL = "job:read:all"
     SKILL_ANALYZE = "skill:analyze"
     # D3：二/4 自评、二/5 简历、二/6 语音面试
     PROFILE_WRITE_SELF = "profile:write:self"
@@ -37,6 +38,10 @@ class Permission(str, Enum):
     RECOMMEND_DOWNLOAD = "recommend:download"
     # D5：usage_event 导出（教师角色）
     USAGE_EXPORT = "usage:export"
+    # P0/P1：账号密码管理与教师批量导入
+    USER_CHANGE_PASSWORD = "user:change_password"
+    TEACHER_RESET_PASSWORD = "teacher:reset_password"
+    TEACHER_BATCH_IMPORT = "teacher:batch_import"
 
 
 PUBLIC_PERMISSIONS = frozenset({Permission.AUTH_REGISTER, Permission.AUTH_LOGIN})

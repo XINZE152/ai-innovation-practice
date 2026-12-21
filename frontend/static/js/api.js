@@ -12,6 +12,7 @@
   'use strict';
 
   var TOKEN_KEY = 'career_token';
+  var ROLE_KEY = 'career_role';
   var DEFAULT_TIMEOUT_MS = 8000;
   var NETWORK_ISSUE_CODES = ['E_OFFLINE', 'E_NETWORK', 'E_TIMEOUT'];
 
@@ -77,16 +78,38 @@
     catch (e) { /* 隐私模式下 sessionStorage 不可用时静默忽略，不写日志 */ }
   }
 
-  function clearToken() {
-    try { global.sessionStorage.removeItem(TOKEN_KEY); }
-    catch (e) { /* 同上 */ }
+  function getRole() {
+    try { return global.sessionStorage.getItem(ROLE_KEY) || ''; }
+    catch (e) { return ''; }
   }
 
-  function redirectToLogin() {
+  function setRole(role) {
+    try {
+      if (role) { global.sessionStorage.setItem(ROLE_KEY, String(role)); }
+      else { global.sessionStorage.removeItem(ROLE_KEY); }
+    } catch (e) { /* 同上 */ }
+  }
+
+  function clearToken() {
+    try {
+      global.sessionStorage.removeItem(TOKEN_KEY);
+      global.sessionStorage.removeItem(ROLE_KEY);
+    } catch (e) { /* 同上 */ }
+  }
+
+  function redirectToLogin(opts) {
     clearToken();
-    // 令牌不进 URL；用相对路径跳转
+    // 令牌不进 URL；仅携带站内相对回跳路径与过期标记
     if (global.location && global.location.pathname !== '/login.html') {
-      global.location.assign('/login.html');
+      var params = [];
+      var curPath = global.location.pathname + (global.location.search || '');
+      if (curPath && curPath !== '/register.html' && curPath !== '/login.html') {
+        params.push('next=' + encodeURIComponent(curPath));
+      }
+      if (opts && opts.expired) {
+        params.push('expired=1');
+      }
+      global.location.assign('/login.html' + (params.length ? '?' + params.join('&') : ''));
     }
   }
 
@@ -157,7 +180,7 @@
         if (result.ok) { hideNetworkBanner(); }
         // 只有服务端真的返回 401 才清令牌并跳转；网络类错误不会走到这里
         if (resp.status === 401 && options.auth !== false) {
-          redirectToLogin();
+          redirectToLogin({ expired: true });
         }
         return result;
       });
@@ -200,8 +223,11 @@
 
   global.CareerAPI = {
     TOKEN_KEY: TOKEN_KEY,
+    ROLE_KEY: ROLE_KEY,
     getToken: getToken,
     setToken: setToken,
+    getRole: getRole,
+    setRole: setRole,
     clearToken: clearToken,
     redirectToLogin: redirectToLogin,
     isNetworkIssue: isNetworkIssue,

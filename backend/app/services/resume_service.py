@@ -523,10 +523,12 @@ class ResumeService:
         # D6-01：Q5 三事件之一（resume_created）写入共享 UsageEventStore
         self._events = events
 
-    @staticmethod
-    def _assert_logged_in(principal: Principal) -> None:
+    def _assert_logged_in(self, principal: Principal) -> None:
         if principal is None or principal.anonymous or not principal.user_id:
             raise ApiError(ErrorCode.UNAUTHORIZED, "需要登录", 401)
+        allowed = self._settings.student_feature_allowed_roles or ("student",)
+        if principal.role.value not in allowed:
+            raise ApiError(ErrorCode.FORBIDDEN, "当前角色无个人简历操作权限", 403)
 
     @staticmethod
     def _decode(raw: Dict[str, Any]) -> ResumeRecord:
@@ -662,6 +664,29 @@ class ResumeService:
             "estimated_pages": data["estimated_pages"],
             "template": "fixed_a4_single_page_v1",
         }
+
+    def list_mine(self, principal: Principal) -> Dict[str, Any]:
+        """P1-2：列出当前登录学生本人的全部简历摘要（按更新时间倒序）。"""
+        self._assert_logged_in(principal)
+        with self.lock:
+            rows = [
+                raw for raw in self._kv.items().values()
+                if str(raw.get("user_id", "")) == principal.user_id
+            ]
+        rows.sort(key=lambda item: int(item.get("updated_at", 0) or 0), reverse=True)
+        items = []
+        for raw in rows:
+            rec = self._decode(raw)
+            items.append({
+                "resume_id": rec.resume_id,
+                "title": rec.title,
+                "name": rec.name,
+                "skills": list(rec.skills),
+                "theme": rec.theme,
+                "created_at": rec.created_at,
+                "updated_at": rec.updated_at,
+            })
+        return {"items": items, "total": len(items)}
 
     def latest_for_user(self, user_id: str) -> Optional[Dict[str, Any]]:
         """D4：服务端内部读取某学生的最新简历（定制简历的项目/教育来源）。

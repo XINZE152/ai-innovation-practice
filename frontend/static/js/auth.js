@@ -1,5 +1,5 @@
-/* 注册 / 登录 / 当前用户（D5-01 / CODE-REVIEW-01 批次 1 #4）
- * 依赖 api.js。令牌仅存 sessionStorage，不写 localStorage、不写日志、不进 URL。
+/* 注册 / 登录 / 当前用户 / 页面级角色守卫（D5-01 / P1-1）
+ * 依赖 api.js。令牌与角色仅存 sessionStorage，不写 localStorage、不写日志、不进 URL。
  * 关键：me() 失败时严格区分「真 401」与「离线 / 断网 / 超时」——
  * 只有真 401 才清令牌并跳登录页；网络类错误保留登录态与当前页面。
  */
@@ -7,6 +7,11 @@
   'use strict';
 
   var API = global.CareerAPI;
+  var ROLE_LABELS = { student: '学生', teacher: '教师', alumnus: '校友' };
+
+  function roleLabel(role) {
+    return ROLE_LABELS[role] || role || '';
+  }
 
   function register(payload) {
     return API.post('/api/v1/auth/register', payload, { auth: false });
@@ -16,6 +21,9 @@
     return API.post('/api/v1/auth/login', payload, { auth: false }).then(function (res) {
       if (res.ok && res.data && res.data.access_token) {
         API.setToken(res.data.access_token);
+        if (API.setRole && res.data.user && res.data.user.role) {
+          API.setRole(res.data.user.role);
+        }
       }
       return res;
     });
@@ -30,12 +38,47 @@
     global.location.assign('/login.html');
   }
 
-  /** 页面通用：渲染登录态导航；requireLogin=true 时未登录跳登录页。 */
-  function initNav(requireLogin) {
+  function renderRoleDenied(role) {
+    var main = document.querySelector('main.container');
+    if (!main) { return; }
+    main.textContent = '';
+    var card = document.createElement('section');
+    card.className = 'card';
+    card.style.marginTop = '24px';
+    var h1 = document.createElement('h1');
+    h1.className = 'page-title';
+    h1.textContent = '当前角色暂不可访问本页面';
+    var p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = '你当前登录的角色为「' + roleLabel(role)
+      + '」。个人技能自评、AI 简历与模拟面试仅面向学生账号开放，以保证学生个人数据与取证记录隔离。';
+    var actions = document.createElement('div');
+    actions.className = 'row';
+    actions.style.cssText = 'gap:10px;margin-top:16px;flex-wrap:wrap';
+    var back = document.createElement('a');
+    back.className = 'primary';
+    back.href = '/me.html';
+    back.textContent = role === 'teacher' ? '返回教师工作台' : '返回我的主页';
+    var jobs = document.createElement('a');
+    jobs.className = 'ghost';
+    jobs.href = '/jobs.html';
+    jobs.textContent = '前往企业需求池';
+    actions.appendChild(back);
+    actions.appendChild(jobs);
+    card.appendChild(h1);
+    card.appendChild(p);
+    card.appendChild(actions);
+    main.appendChild(card);
+  }
+
+  /** 页面通用：渲染登录态导航；requireLogin=true 时未登录跳登录页；支持 options.allowedRoles。 */
+  function initNav(requireLogin, options) {
+    options = options || {};
     var slot = document.getElementById('nav-user');
     var token = API.getToken();
     if (!token) {
       if (slot) {
+        slot.textContent = '';
         var a = document.createElement('a');
         a.href = '/login.html';
         a.textContent = '登录 / 注册';
@@ -45,37 +88,47 @@
       return;
     }
     me().then(function (res) {
-      if (!slot) { return; }
       if (!res.ok) {
-        // ① 真的未授权（令牌失效 / 过期）：才清令牌并跳登录页
         if (res.status === 401 || res.code === 'E_UNAUTHORIZED') {
           API.clearToken();
-          if (requireLogin) { API.redirectToLogin(); }
+          if (requireLogin) { API.redirectToLogin({ expired: true }); }
           return;
         }
-        // ② 离线 / 断网 / 超时：绝不清令牌、绝不跳登录页，只给可恢复提示
-        if (API.isNetworkIssue && API.isNetworkIssue(res.code)) {
+        if (slot && API.isNetworkIssue && API.isNetworkIssue(res.code)) {
+          slot.textContent = '';
           var hint = document.createElement('span');
           hint.className = 'nav-name';
           hint.textContent = '网络暂不可用（登录态已保留）';
           slot.appendChild(hint);
-          return;
         }
-        // ③ 其他业务错误同样不清令牌，避免演示中途被踢出
         return;
       }
       var user = res.data.user || {};
-      var name = document.createElement('span');
-      name.className = 'nav-name';
-      // 用户输入用 textContent，不用 innerHTML
-      name.textContent = (user.display_name || '用户') + ' (' + (res.data.role || '') + ')';
-      slot.appendChild(name);
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'link-btn';
-      btn.textContent = '退出';
-      btn.addEventListener('click', logout);
-      slot.appendChild(btn);
+      var role = res.data.role || user.role || '';
+      if (API.setRole) { API.setRole(role); }
+      if (global.CareerNav && typeof global.CareerNav.render === 'function') {
+        global.CareerNav.render(role);
+      }
+      if (slot) {
+        slot.textContent = '';
+        var name = document.createElement('span');
+        name.className = 'nav-name';
+        name.textContent = (user.display_name || '用户') + ' (' + roleLabel(role) + ')';
+        slot.appendChild(name);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'link-btn';
+        btn.textContent = '退出';
+        btn.addEventListener('click', logout);
+        slot.appendChild(btn);
+      }
+      if (Array.isArray(options.allowedRoles) && options.allowedRoles.indexOf(role) < 0) {
+        renderRoleDenied(role);
+        return;
+      }
+      if (typeof options.onUser === 'function') {
+        options.onUser(res.data);
+      }
     });
   }
 
@@ -84,6 +137,7 @@
     login: login,
     me: me,
     logout: logout,
-    initNav: initNav
+    initNav: initNav,
+    roleLabel: roleLabel
   };
 })(window);
