@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## [魔方风格简历] 2026-12-21 — RESUME-UI-01
+
+- **任务标识**：`RESUME-UI-01`
+- **范围**：AI 简历页由两栏表单改为魔方简历式三栏编辑器（模块列表 / 编辑区 / 实时 A4 预览）；新增姓名、电话、邮箱、GitHub、头像、结构化教育经历、实习经历、自我评价、主题色等**可选**字段；模板升级为魔方风格（顶部姓名/联系方式/头像 + 左侧色条章节 + 主题色）。
+- **接口**：URL / Method / 权限 / 19 条路径**全部不变**；`docs/api/resumes.md` §9 增加变更记录。模板标识仍为 `fixed_a4_single_page_v1`；新增字段全部可选，旧记录无需迁移、渲染降级到旧字段（7.2）。
+- **照片**：头像用 data URL，白名单 `image/png|jpeg|webp` + base64 严格解码 + 解码后 ≤2MB + 魔数校验；仅存本地 JSON，不进日志/审计，不上传外部。
+- **新增文件**：`backend/tests/test_resume_ui.py`（T-TEST-20，4 项，登记于 `docs/测试与证据登记.md` §20）；`frontend/static/js/nav.js`（NAV-01，已提交）。
+- **改动文件**：`backend/app/schemas/resumes.py`、`backend/app/services/resume_service.py`、`frontend/static/resume.html`、`docs/api/resumes.md`、`docs/测试与证据登记.md`、`CHANGELOG.md`。
+- **证据**：`python -m unittest discover -s backend/tests -p "test_*.py"` → `Ran 110 tests ... OK` / 退出码 0（原 106 + 新增 4）；`Ran 4 tests / OK / 0` / `resume_ui_pdf_pages=1`；Playwright 真实浏览器走查 `MAGIC_RESUME_OK` / 0（三栏 8 模块、头像上传、结构化字段保存、预览含姓名/实习/主题色、PDF 下载）；测试登记自检 `未登记: []`。
+- **验收口径**：本轮为界面与字段扩展，不改变门禁结论；T-12 / T-13 / 五/3 仍待项目负责人。
+
 ## [产品化界面收敛] 2026-12-21 — UI-PROD-01
 
 - **任务标识**：`UI-PROD-01`（配套 `NAV-01` 已先期完成统一导航）。

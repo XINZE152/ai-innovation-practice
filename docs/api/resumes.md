@@ -1,6 +1,6 @@
 # 二/5 AI 简历接口契约
 
-> 任务标识：`D3-01` ｜ 依据 `PROJECT_RULES.md` 2.1 / 2.1.1 完整契约模板
+> 任务标识：`D3-01`（首版）｜`RESUME-UI-01`（2026-12-21 结构化字段与魔方风格模板，见 §9 变更记录）｜ 依据 `PROJECT_RULES.md` 2.1 / 2.1.1 完整契约模板
 > 需求来源：`docs/需求基线.md` 二/5（Page 1，P014）「根据同学已经掌握的技能和项目经历，AI 自动生成简历，可供同学编辑。要求简历整洁规范，一般不超过 A4 纸 1 页，最多 1.5 页」
 >
 > **范围标注**：**「整洁规范」可测判据依赖 T-02（Q8）书面确认**。当前实现只保证「**固定 A4 单页模板 + 页数实测 ≤1.5 页**」两项可核查事实，**不声称满足尚未定义的规范性判据**；Q8 确认后按 2.2.1 走变更记录。
@@ -56,9 +56,28 @@
 | `projects` | body | array[object] | 否 | `[]` | 长度 0–8；元素为对象 | 项目经历 | 见下 | `"not-array"` |
 | `projects[].title` | body | string | 是 | 无 | 1–80 | 项目名称 | `"AI 面试系统"` | `""` |
 | `projects[].description` | body | string | 否 | `""` | ≤300；允许换行 | 项目描述 | `"负责后端与模型接入"` | 301 字符 |
-| `education` | body | string | 否 | `""` | ≤120 | 教育经历 | `"中国计量大学 人工智能"` | 121 字符 |
+| `education` | body | string | 否 | `""` | ≤120 | 教育经历（旧字段，兼容） | `"中国计量大学 人工智能"` | 121 字符 |
+| `name` | body | string | 否 | `""` | ≤40 | 姓名（模板大标题；缺省用 `title`） | `"张新洋"` | 41 字符 |
+| `phone` | body | string | 否 | `""` | ≤40 | 联系电话 | `"13800000000"` | 41 字符 |
+| `email` | body | string | 否 | `""` | ≤120 | 邮箱 | `"a@example.com"` | 121 字符 |
+| `github` | body | string | 否 | `""` | ≤200 | GitHub / 个人主页 | `"https://github.com/x"` | 201 字符 |
+| `photo` | body | string | 否 | `""` | data URL：`image/png|jpeg|webp`；base64 解码后 ≤2MB；校验魔数 | 头像（仅存本地 JSON，不进日志/审计） | `"data:image/png;base64,iVBOR..."` | `data:image/svg+xml;base64,...`、>2MB |
+| `theme` | body | string | 否 | `"blue"` | 枚举 `blue/teal/purple/amber/rose/gray` | 主题色（影响预览与 PDF） | `"teal"` | `"neon"` |
+| `education_items` | body | array[object] | 否 | `[]` | 长度 0–6；元素为对象 | 结构化教育经历 | 见下 | `"not-array"`、7 项 |
+| `education_items[].school` | body | string | 是 | 无 | 1–80 | 学校名称 | `"中国计量大学"` | `""` |
+| `education_items[].degree` | body | string | 否 | `""` | ≤40 | 学历 | `"本科"` | 41 字符 |
+| `education_items[].major` | body | string | 否 | `""` | ≤60 | 专业 | `"人工智能"` | 61 字符 |
+| `education_items[].period` | body | string | 否 | `""` | ≤60 | 起止时间 | `"2023/09-至今"` | 61 字符 |
+| `education_items[].description` | body | string | 否 | `""` | ≤300 | 学校简介 / 主干课程 | `"主干课程：Python 程序设计"` | 301 字符 |
+| `internships` | body | array[object] | 否 | `[]` | 长度 0–8；元素为对象 | 实习经历 | 见下 | `"not-array"`、9 项 |
+| `internships[].company` | body | string | 是 | 无 | 1–80 | 公司名称 | `"杭州云栖智能科技"` | `""` |
+| `internships[].role` | body | string | 否 | `""` | ≤60 | 岗位名称 | `"后端开发实习生"` | 61 字符 |
+| `internships[].period` | body | string | 否 | `""` | ≤60 | 起止时间 | `"2026/03-2026/06"` | 61 字符 |
+| `internships[].description` | body | string | 否 | `""` | ≤600 | 实习描述 | `"参与接口开发与单元测试"` | 601 字符 |
+| `projects[].period` | body | string | 否 | `""` | ≤60 | 项目时间 | `"2026/03-2026/06"` | 61 字符 |
+| `self_review` | body | string | 否 | `""` | ≤600 | 自我评价 | `"学习能力强，具备文档习惯"` | 601 字符 |
 
-**互斥/依赖**：`title` / `summary` / `skills` 必填；`skills` 与 `projects` 内容合计受 1.5 页上限约束；不接受 `user_id` / `resume_id`（服务端生成）。
+**互斥/依赖**：`title` / `summary` / `skills` 必填；`skills` 与 `projects` 内容合计受 1.5 页上限约束；不接受 `user_id` / `resume_id`（服务端生成）；`education_items` 与 `internships` 均为**可选**，旧记录读取时给默认值、渲染降级到 `education` 字符串（无数据迁移）。
 
 ### 请求体示例
 
@@ -361,3 +380,22 @@ Authorization: Bearer <token>
 - [x] 每个接口都有「使用方法与业务规则」小节，覆盖前置条件、调用顺序、幂等、限流、状态流转、边界场景
 - [x] 有错误码表：HTTP 状态码、触发条件、前端处理建议
 - [x] 至少一个非法参数示例
+
+---
+
+## 9. 变更记录（2.2.1）
+
+### 9.1 RESUME-UI-01（2026-12-21）— 结构化字段与魔方风格模板
+
+| 项 | 变更前 | 变更后 | 影响范围 / 兼容性 |
+| --- | --- | --- | --- |
+| 请求字段 | `title` / `summary` / `skills` / `projects` / `education` | **新增可选** `name` / `phone` / `email` / `github` / `photo` / `theme` / `education_items` / `internships` / `self_review` / `projects[].period` | 向后兼容：全部可选且有默认值，旧客户端无需改动 |
+| 响应字段 | `data.resume.*` 旧字段 | `data.resume` 新增同名字段；旧记录读取时给 `""` / `[]` / `"blue"` | 向后兼容：仅新增字段，无改名/删除 |
+| 模板视觉 | 简单标题 + 简介 + 技能标签 + 项目 + 教育 | 魔方风格：顶部姓名/联系方式/头像 + 左侧色条章节（教育/实习/项目/技能/自评）+ 主题色 | 模板标识仍为 `fixed_a4_single_page_v1`；`html` 字段结构不变，`@page { size: A4 }` 不变 |
+| 照片 | 无 | `photo` 白名单 data URL（png/jpeg/webp），解码后 ≤2MB，魔数校验 | 仅存本地 JSON；不进日志/审计；不调用外部服务 |
+| 页数估算 | 旧字段行数模型 | 新字段计入行数估算 | 上限仍 1.5 页；真实 PDF 页数仍以字节实测为准 |
+| 错误码 | 无照片相关 | 非法照片/主题/结构化条目 → 422 `E_INVALID_PARAM` | 前端展示 `message` |
+
+**迁移方式**：无需迁移。`ResumeService._decode()` 用 `raw.get()` 给默认值，旧 `resumes.json` 原样可读；渲染时 `name` 缺省用 `title`、`education_items` 缺省用 `education` 字符串，不静默重建、不覆盖既有数据（7.2）。
+
+**兼容性自检**：URL / Method / 权限 / 统一信封 / 19 条路径均未变；旧客户端提交旧字段仍 201/200；旧简历 `GET` 与 `GET /html` 仍正常。

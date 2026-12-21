@@ -20,7 +20,7 @@
 - 存储：JSON 文件持久化（原子替换 + `fsync`，损坏 fail-closed），**不建数据库 / ORM / 迁移**
 - 前端：静态 HTML + 原生 JS，零构建，由 FastAPI `StaticFiles` 同源托管（`frontend/static/`，9 个页面）
 - AI：LLM / ASR / TTS 均为 **Mock**（Provider 抽象，可切 real）；推荐为规则算法，不用 LLM
-- 简历 PDF：Playwright Chromium 真实渲染，固定 A4 单页
+- 简历 PDF：Playwright Chromium 真实渲染，固定 A4 单页；魔方风格三栏编辑器（模块列表 / 编辑 / 实时预览），支持姓名/联系方式/头像/结构化教育/实习/主题色（`RESUME-UI-01`）
 - 取证支撑：`usage_event` 三事件埋点 + CSV 导出 + `backend/scripts/verify_q5_evidence.py` 只读核对
 - 演示卡片：`skills.html` 的「技能差距 + 4 周学习路线图」；`me.html` 中**仅教师可见**的「人岗推荐看板」。二者均为**规则生成 / 需人工核对**，不调用 AI、不产生评分，不构成五/3 取证证据（首页测试看板已按 `UI-PROD-01` 移除）
 - 全站主导航由 `js/nav.js` 统一渲染：未登录显示「首页 / 注册 / 登录」，登录后显示 7 个业务页并隐藏注册登录（`NAV-01`）
@@ -168,7 +168,7 @@ python backend/scripts/seed_demo_data.py --data-dir backend/.data/demo --reset
 | D6 | Q5 三事件埋点（register / resume_created / interview_completed）、P3 页面 `resume.html` / `interview.html` |
 | D7 | 取证前风险排查 6 项、取证脚本与操作清单、4 份交付物模板 |
 
-最近一次全量验证：**106 项测试通过（105 项单元 + 1 项 Playwright 浏览器 E2E）/ OpenAPI 19 条路径 / 真实 PDF 1 页 / 前端 10 项资源 200 / 三事件 CSV `q5_three_events_recorded=true`**，退出码均为 0（详细记录见内部文档 `docs/测试与证据登记.md` §13–§15，本地留存）。
+最近一次全量验证：**110 项测试通过（109 项单元 + 1 项 Playwright 浏览器 E2E）/ OpenAPI 19 条路径 / 真实 PDF 1 页 / 前端资源 200 / 三事件 CSV `q5_three_events_recorded=true`**，退出码均为 0（详细记录见内部文档 `docs/测试与证据登记.md` §13–§15、§19–§20，本地留存）。
 
 > **E2E 口径**：浏览器 E2E 用测试账号 `e2e_demo_01` 跑在 `127.0.0.1` 随机端口，证明的是技术链路可跑通，**不是真人取证、不是外网发布**，不计入五/3。
 
