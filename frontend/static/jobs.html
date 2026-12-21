@@ -31,6 +31,15 @@
 
       <section class="card">
         <h2>录入需求</h2>
+        <div style="border:1px dashed #cbd5e1;border-radius:8px;padding:10px;margin-bottom:12px;background:#f8fafc">
+          <label for="jd-paste-raw">粘贴乱序 JD 一键解析回填（可选）</label>
+          <textarea id="jd-paste-raw" rows="3" placeholder="直接粘贴来自招聘网站或微信群的整段 JD 文本，点击按钮自动提取企业、岗位、实习时间并回填表单"></textarea>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">
+            <button class="ghost" type="button" id="jd-parse-btn">一键解析并回填</button>
+          </div>
+          <div class="msg" id="jd-parse-msg"></div>
+          <div id="jd-parse-skills" style="margin-top:4px"></div>
+        </div>
         <form id="job-form" autocomplete="off">
           <label for="company_name">企业名称</label>
           <input id="company_name" name="company_name" type="text" maxlength="100" required>
@@ -162,11 +171,59 @@
         });
       }
 
+      function parseAndFillJd() {
+        var raw = String(document.getElementById('jd-paste-raw').value || '').trim();
+        var msg = document.getElementById('jd-parse-msg');
+        var skillsBox = document.getElementById('jd-parse-skills');
+        skillsBox.textContent = '';
+        if (raw.length < 30) {
+          API.showMessage(msg, '请至少粘贴 30 字以上的 JD 文本再解析。', true);
+          return;
+        }
+        var mCompany = raw.match(/(?:公司|企业|单位)[名称]*[：:\s]+([^\n，,。;；]{2,40})/);
+        var mPos = raw.match(/(?:岗位|职位|招聘)[名称]*[：:\s]+([^\n，,。;；]{2,40})/);
+        var mPeriod = raw.match(/(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\s*(?:至|到|-|~)\s*\d{4}[-/.]\d{1,2}[-/.]\d{1,2})/)
+          || raw.match(/(?:实习时间|到岗时间|周期)[：:\s]+([^\n。;；]{3,40})/);
+
+        var cleaned = raw.replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+        if (mCompany && mCompany[1]) {
+          document.getElementById('company_name').value = mCompany[1].trim();
+        }
+        if (mPos && mPos[1]) {
+          document.getElementById('position_name').value = mPos[1].trim();
+        }
+        if (mPeriod && mPeriod[1]) {
+          document.getElementById('internship_period').value = mPeriod[1].trim();
+        }
+        var jdBox = document.getElementById('jd_text');
+        jdBox.value = cleaned;
+        jdBox.dispatchEvent(new Event('input'));
+
+        var filled = [];
+        if (mCompany) { filled.push('企业名称'); }
+        if (mPos) { filled.push('岗位名称'); }
+        if (mPeriod) { filled.push('实习时间'); }
+        filled.push('JD 正文');
+        API.showMessage(msg, '已解析回填：' + filled.join('、') + '，请人工核对后提交。', false);
+
+        API.post('/api/v1/skills/analyze', { jd_text: cleaned }).then(function (res) {
+          if (!res.ok) { return; }
+          var list = (res.data && res.data.skills) || [];
+          list.slice(0, 10).forEach(function (item) {
+            var span = document.createElement('span');
+            span.className = 'gap-pill gap-pill-ok';
+            span.textContent = String(item.name || item.skill_name || item);
+            skillsBox.appendChild(span);
+          });
+        });
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
         renderSamples();
         loadJobs();
         window.CareerUI.attachCounter(document.getElementById('jd_text'), 30, 20000);
+        document.getElementById('jd-parse-btn').addEventListener('click', parseAndFillJd);
       });
       document.getElementById('refresh-btn').addEventListener('click', loadJobs);
       document.getElementById('job-form').addEventListener('submit', function (ev) {

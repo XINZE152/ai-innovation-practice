@@ -119,6 +119,44 @@ class D6FrontendTests(unittest.TestCase):
         self.assertIn("sessionStorage", api_js)
         self.assertIn("Bearer ", api_js)
 
+    # 4. FEAT-EXP-01：去向探索页与种子数据 + jobs.html JD 一键解析控件
+    def test_04_feat_exp_01_explore_and_jd_paste(self) -> None:
+        async def scenario():
+            async with self._client() as client:
+                explore = await client.get("/explore.html")
+                self.assertEqual(explore.status_code, 200)
+                for marker in ('id="grade-filters"', 'id="dest-list"', 'id="bm-list"', '非实时统计'):
+                    self.assertIn(marker, explore.text)
+
+                seed = await client.get("/static/data/explore_seed.json")
+                self.assertEqual(seed.status_code, 200)
+                data = seed.json()
+                self.assertGreaterEqual(len(data.get("destinations", [])), 3)
+                self.assertGreaterEqual(len(data.get("benchmarks", [])), 2)
+
+                jobs = await client.get("/jobs.html")
+                self.assertEqual(jobs.status_code, 200)
+                for marker in ('id="jd-paste-raw"', 'id="jd-parse-btn"', 'id="jd-parse-skills"'):
+                    self.assertIn(marker, jobs.text)
+
+        asyncio.run(scenario())
+
+    # 5. FEAT-PRF-01：技能快测置信度校验 + 教师一页纸能力缺口简报
+    def test_05_feat_prf_01_quiz_and_teacher_brief(self) -> None:
+        async def scenario():
+            async with self._client() as client:
+                profile = await client.get("/profile.html")
+                self.assertEqual(profile.status_code, 200)
+                for marker in ('id="quiz-card"', 'id="quiz-skill"', 'id="quiz-submit-btn"', 'id="quiz-apply-btn"'):
+                    self.assertIn(marker, profile.text)
+
+                me = await client.get("/me.html")
+                self.assertEqual(me.status_code, 200)
+                for marker in ('id="board-brief-btn"', 'id="brief-card"', 'id="brief-missing-bars"', 'id="board-brief-print"'):
+                    self.assertIn(marker, me.text)
+
+        asyncio.run(scenario())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

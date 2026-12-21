@@ -6,6 +6,25 @@
   <title>模拟面试 - 职业发展助手</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    .mode-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+    .mode-btn { padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #334155; cursor: pointer; font-size: 14px; }
+    .mode-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .video-stage { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #0f172a; color: #f8fafc; }
+    .stage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+    @media (max-width: 600px) { .stage-grid { grid-template-columns: 1fr; } }
+    .interviewer-card { padding: 16px 12px; border-radius: 8px; background: #1e293b; text-align: center; }
+    .pulse-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; margin-right: 6px; animation: itvPulse 1.4s infinite; }
+    @keyframes itvPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .local-cam { width: 100%; max-height: 180px; border-radius: 8px; background: #020617; object-fit: cover; transform: scaleX(-1); }
+    .rec-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+    .report-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+    @media (max-width: 600px) { .report-kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; text-align: center; background: #f8fafc; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #2563eb; }
+    .kpi-label { font-size: 12px; color: #64748b; }
+    .review-item { border-left: 3px solid #2563eb; padding: 6px 10px; margin-bottom: 8px; background: #f8fafc; border-radius: 4px; }
+  </style>
 </head>
 <body>
   <header class="site-header">
@@ -17,29 +36,52 @@
   </header>
 
   <main class="container">
-    <h1 class="page-title">语音模拟面试</h1>
-    <p class="page-sub">按提示完成一轮模拟面试，可随时回看作答记录。</p>
+    <h1 class="page-title">电话 / 轻视频模拟面试</h1>
+    <p class="page-sub">关联简历即可生成针对性一面、二面追问，支持在线录音与完成后自动生成复盘报告。</p>
 
     <p class="notice" id="mock-warning" style="border:1px solid #dce2ea;border-radius:6px;padding:8px 10px;background:#fff">
       浏览器朗读 + 本地录音回放，非 AI 语音合成；语音 Provider 为 Mock，转写结果需人工核对，不构成真实 AI 面试结论。
     </p>
 
+    <section class="video-stage" id="video-stage" hidden>
+      <div class="stage-grid">
+        <div class="interviewer-card">
+          <div><span class="pulse-dot"></span><strong>AI 面试官在线</strong></div>
+          <p style="font-size:12px;color:#cbd5e1;margin:8px 0 0">轻视频模拟氛围已开启；本地摄像头画面仅在浏览器预览，绝不上传服务器。</p>
+        </div>
+        <div>
+          <video id="local-cam" class="local-cam" autoplay muted playsinline></video>
+          <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="ghost" type="button" id="cam-start-btn" style="font-size:13px">开启本地摄像头预览</button>
+            <button class="ghost" type="button" id="cam-stop-btn" style="font-size:13px" hidden>关闭摄像头</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div class="grid">
       <section class="card">
         <h2>面试流程</h2>
+        <label>面试模式</label>
+        <div class="mode-bar">
+          <button type="button" class="mode-btn active" id="mode-voice" data-mode="voice">电话语音模式</button>
+          <button type="button" class="mode-btn" id="mode-video" data-mode="video">轻视频模式</button>
+        </div>
+
         <label for="interview-id">已有面试记录（可选，用于继续 / 回看）</label>
         <div class="row">
           <input id="interview-id" type="text" maxlength="32" placeholder="可留空，新建时自动生成">
           <button class="ghost" type="button" id="load-btn">载入</button>
         </div>
 
-        <label for="resume-id">关联简历（可选）</label>
+        <label for="resume-id">关联简历（推荐，填写后按简历项目与技能发问）</label>
         <input id="resume-id" type="text" maxlength="32" placeholder="可留空">
         <button class="primary" type="button" id="start-btn">开始一面</button>
 
         <p class="muted" style="margin-top:12px">
           状态：<strong id="interview-state">未开始</strong>
           ｜ 轮次：<strong id="interview-round">-</strong>
+          ｜ 模式：<strong id="interview-mode">电话语音</strong>
         </p>
 
         <h3>当前问题</h3>
@@ -52,27 +94,46 @@
           <div class="msg" id="msg"></div>
         </form>
 
-        <h3>语音作答（可选）</h3>
+        <h3>语音作答（在线录音 / 文件上传）</h3>
         <label>
           <input id="audio-consent" type="checkbox" style="width:auto">
           我同意本次录音仅用于转写，转写完成后临时音频立即删除
         </label>
+        <div class="rec-bar">
+          <button class="primary" type="button" id="record-btn">开始在线录音</button>
+          <button class="ghost" type="button" id="stop-record-btn" disabled>停止并上传转写</button>
+          <button class="ghost" type="button" id="speak-btn">朗读当前问题</button>
+        </div>
+        <p class="muted" style="margin:4px 0">也可以选择本地音频文件（手机/电脑均可用）：</p>
         <input id="audio-file" type="file" accept="audio/*">
         <audio id="player" controls style="width:100%;margin-top:8px"></audio>
-        <p class="muted">选择音频后可在本机回放（回放本身不会上传服务器）。</p>
-        <button class="ghost" type="button" id="speak-btn" style="margin-top:8px">朗读当前问题</button>
+        <p class="muted">选择或录制音频后可在本机回放（回放本身不会上传服务器）。</p>
         <button class="ghost" type="button" id="audio-btn" style="margin-top:8px">上传音频并转写</button>
         <div class="msg" id="audio-result"></div>
       </section>
 
       <section class="card">
         <h2>面试记录</h2>
-        <p class="muted">本页不提供评分，仅记录问题与作答。</p>
+        <p class="muted">完成一面与二面后，下方将自动生成结构化复盘报告（规则生成 / 需人工核对）。</p>
         <ul class="list" id="question-list"></ul>
         <h3>作答清单</h3>
         <ul class="list" id="answer-list"></ul>
       </section>
     </div>
+
+    <section class="card" id="report-card" hidden style="margin-top:16px">
+      <div class="status-head">
+        <h2>面试复盘报告</h2>
+        <span class="status-badge">规则生成 / 需人工核对</span>
+      </div>
+      <div class="report-kpis" id="report-kpis"></div>
+      <p id="report-summary"></p>
+      <h3>逐题诊断与改进建议</h3>
+      <div id="report-reviews"></div>
+      <h3>简历回修建议</h3>
+      <ul class="list" id="report-tips"></ul>
+      <p class="status-foot" id="report-disclaimer"></p>
+    </section>
   </main>
 
   <script src="/static/js/api.js"></script>
@@ -86,9 +147,14 @@
       var currentId = '';
       var current = null;
       var nextQuestion = null;
+      var selectedMode = 'voice';
+      var mediaRecorder = null;
+      var recordedChunks = [];
+      var camStream = null;
 
       var stateEl = document.getElementById('interview-state');
       var roundEl = document.getElementById('interview-round');
+      var modeEl = document.getElementById('interview-mode');
       var nextEl = document.getElementById('next-question');
       var msgEl = document.getElementById('msg');
       var audioMsgEl = document.getElementById('audio-result');
@@ -96,7 +162,6 @@
       var answerBtn = document.getElementById('answer-btn');
       var player = document.getElementById('player');
       var audioObjectUrl = '';
-      // 3.2.1 第 4 条：浏览器朗读不等于 AI 语音合成，必须显式标注、保留「需人工核对」
       var MOCK_NOTICE = '浏览器朗读 + 本地录音回放，非 AI 语音合成；语音 Provider 为 Mock，'
         + '转写结果需人工核对，不构成真实 AI 面试结论。';
 
@@ -107,14 +172,31 @@
         'completed': '已完成'
       };
 
+      function setMode(mode) {
+        selectedMode = (mode === 'video') ? 'video' : 'voice';
+        document.getElementById('mode-voice').classList.toggle('active', selectedMode === 'voice');
+        document.getElementById('mode-video').classList.toggle('active', selectedMode === 'video');
+        modeEl.textContent = selectedMode === 'video' ? '轻视频' : '电话语音';
+        var stage = document.getElementById('video-stage');
+        if (selectedMode === 'video') {
+          stage.removeAttribute('hidden');
+        } else {
+          stage.setAttribute('hidden', 'hidden');
+          stopCamera();
+        }
+      }
+
       function setState(interview, gate) {
         current = interview || null;
         stateEl.textContent = interview ? (STATE_LABELS[interview.state] || interview.state) : '未开始';
         roundEl.textContent = interview ? String(interview.round) : '-';
+        if (interview && interview.mode) {
+          modeEl.textContent = interview.mode === 'video' ? '轻视频' : '电话语音';
+        }
         if (gate) {
           var enabled = !!gate.production_enabled;
           document.getElementById('mock-warning').textContent = enabled
-            ? '真实语音 Provider 已启用；浏览器朗读 + 本地录音回放，非 AI 语音合成，作答结果仍需人工核对。'
+            ? '真实语音 Provider 已启用；作答与复盘结果仍需人工核对。'
             : MOCK_NOTICE;
         }
       }
@@ -123,7 +205,7 @@
         nextQuestion = q || null;
         if (!q) {
           nextEl.textContent = current && current.state === 'completed'
-            ? '面试已结束，可在右侧查看问题与作答清单。'
+            ? '面试已结束，可在下方查看复盘报告或回看问答清单。'
             : '暂无待答问题。';
           answerBtn.disabled = !!(current && current.state === 'completed');
           return;
@@ -147,7 +229,7 @@
           tag.textContent = q.round === 2 ? '二面' : '一面';
           li.appendChild(tag);
           var text = document.createElement('span');
-          text.textContent = q.text;   // 服务端返回文本也用 textContent
+          text.textContent = q.text;
           li.appendChild(text);
           qBox.appendChild(li);
         });
@@ -174,18 +256,75 @@
         }
       }
 
+      function addKpi(box, label, value) {
+        var div = document.createElement('div');
+        div.className = 'kpi-box';
+        var val = document.createElement('div');
+        val.className = 'kpi-val';
+        val.textContent = String(value);
+        var lab = document.createElement('div');
+        lab.className = 'kpi-label';
+        lab.textContent = label;
+        div.appendChild(val);
+        div.appendChild(lab);
+        box.appendChild(div);
+      }
+
+      function renderReport(report) {
+        var card = document.getElementById('report-card');
+        if (!report) { card.setAttribute('hidden', 'hidden'); return; }
+        card.removeAttribute('hidden');
+        var kpis = document.getElementById('report-kpis');
+        kpis.textContent = '';
+        var dims = report.dimensions || {};
+        addKpi(kpis, '综合估算分', report.overall_score || 0);
+        addKpi(kpis, '专业深度', dims.professional || 0);
+        addKpi(kpis, '表达完整度', dims.expression || 0);
+        addKpi(kpis, '逻辑与数据', dims.logic || 0);
+        document.getElementById('report-summary').textContent = String(report.summary || '');
+        document.getElementById('report-disclaimer').textContent = String(report.disclaimer || '');
+
+        var revBox = document.getElementById('report-reviews');
+        revBox.textContent = '';
+        (report.question_reviews || []).forEach(function (item) {
+          var div = document.createElement('div');
+          div.className = 'review-item';
+          var title = document.createElement('div');
+          title.style.fontWeight = '600';
+          title.textContent = '[' + (item.round === 2 ? '二面' : '一面') + (item.is_followup ? '·追问' : '') + '] ' + String(item.question || '');
+          var ans = document.createElement('div');
+          ans.className = 'muted';
+          ans.textContent = '作答摘录：' + String(item.answer_excerpt || '');
+          var diag = document.createElement('div');
+          diag.textContent = '诊断：' + String(item.diagnosis || '') + ' 建议：' + String(item.suggestion || '');
+          div.appendChild(title);
+          div.appendChild(ans);
+          div.appendChild(diag);
+          revBox.appendChild(div);
+        });
+
+        var tipsBox = document.getElementById('report-tips');
+        tipsBox.textContent = '';
+        (report.resume_fix_tips || []).forEach(function (t) {
+          var li = document.createElement('li');
+          li.textContent = String(t);
+          tipsBox.appendChild(li);
+        });
+      }
+
       function apply(res) {
         var data = res.data || {};
         setState(data.interview, data.production_gate);
         renderQuestion(data.next_question);
         renderLists(data.interview);
+        renderReport(data.interview ? data.interview.report : null);
         document.getElementById('interview-id').value = currentId;
       }
 
       function start() {
         var startBtn = document.getElementById('start-btn');
         var resumeId = document.getElementById('resume-id').value.trim();
-        var body = {resume_id: resumeId || null};
+        var body = {resume_id: resumeId || null, mode: selectedMode};
         window.CareerUI.setLoading(startBtn, true);
         API.showMessage(msgEl, '创建中…', false);
         API.post('/api/v1/interviews', body).then(function (res) {
@@ -209,6 +348,9 @@
             return;
           }
           currentId = id;
+          if (res.data.interview && res.data.interview.mode) {
+            setMode(res.data.interview.mode);
+          }
           apply(res);
           API.showMessage(msgEl, '已载入当前状态。', false);
         });
@@ -236,32 +378,98 @@
           });
       }
 
-      function uploadAudio() {
-        var fileInput = document.getElementById('audio-file');
-        var consent = document.getElementById('audio-consent').checked;
-        if (!currentId) { API.showMessage(audioMsgEl, '请先开始或载入面试', true); return; }
-        if (!consent) { API.showMessage(audioMsgEl, '请先勾选录音授权（consent）', true); return; }
-        if (!fileInput.files || !fileInput.files.length) {
-          API.showMessage(audioMsgEl, '请选择音频文件', true); return;
-        }
+      function uploadBlob(blob, filename) {
         var form = new FormData();
-        form.append('audio', fileInput.files[0]);
+        form.append('audio', blob, filename);
         form.append('consent', 'true');
-        API.showMessage(audioMsgEl, '上传中…', false);
+        API.showMessage(audioMsgEl, '上传并转写中…', false);
         API.post('/api/v1/interviews/' + encodeURIComponent(currentId) + '/audio', form)
           .then(function (res) {
             if (!res.ok) {
               API.showMessage(audioMsgEl, res.message || res.code || '上传失败', true);
               return;
             }
-            var data = res.data;
             API.showMessage(audioMsgEl,
-              '转写结果（临时音频已删除）：' + data.transcript, false);
+              '转写结果（临时音频已删除）：' + res.data.transcript, false);
           });
       }
 
-      /** PRELAUNCH-01：本地回放。objectURL 只存在于当前页内存，
-       *  切换文件时先 revoke 旧的；不改 POST /{id}/audio 的任何契约。 */
+      function uploadAudio() {
+        var fileInput = document.getElementById('audio-file');
+        var consent = document.getElementById('audio-consent').checked;
+        if (!currentId) { API.showMessage(audioMsgEl, '请先开始或载入面试', true); return; }
+        if (!consent) { API.showMessage(audioMsgEl, '请先勾选录音授权（consent）', true); return; }
+        if (!fileInput.files || !fileInput.files.length) {
+          API.showMessage(audioMsgEl, '请选择音频文件或使用在线录音', true); return;
+        }
+        uploadBlob(fileInput.files[0], fileInput.files[0].name || 'answer.webm');
+      }
+
+      function startRecording() {
+        var consent = document.getElementById('audio-consent').checked;
+        if (!currentId) { API.showMessage(audioMsgEl, '请先开始或载入面试', true); return; }
+        if (!consent) { API.showMessage(audioMsgEl, '请先勾选录音授权（consent）', true); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+          API.showMessage(audioMsgEl, '当前环境不支持在线录音（外网需 HTTPS），请改用音频文件上传。', true);
+          return;
+        }
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+          recordedChunks = [];
+          mediaRecorder = new window.MediaRecorder(stream);
+          mediaRecorder.ondataavailable = function (ev) {
+            if (ev.data && ev.data.size > 0) { recordedChunks.push(ev.data); }
+          };
+          mediaRecorder.onstop = function () {
+            stream.getTracks().forEach(function (t) { t.stop(); });
+            var blob = new Blob(recordedChunks, { type: 'audio/webm' });
+            if (audioObjectUrl) { URL.revokeObjectURL(audioObjectUrl); }
+            audioObjectUrl = URL.createObjectURL(blob);
+            player.src = audioObjectUrl;
+            uploadBlob(blob, 'recorded_answer.webm');
+          };
+          mediaRecorder.start();
+          document.getElementById('record-btn').disabled = true;
+          document.getElementById('stop-record-btn').disabled = false;
+          API.showMessage(audioMsgEl, '正在录音…回答结束后点击「停止并上传转写」。', false);
+        }).catch(function () {
+          API.showMessage(audioMsgEl, '未能获取麦克风权限（外网需 HTTPS 或请在浏览器允许授权）。', true);
+        });
+      }
+
+      function stopRecording() {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        }
+        document.getElementById('record-btn').disabled = false;
+        document.getElementById('stop-record-btn').disabled = true;
+      }
+
+      function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          API.showMessage(msgEl, '当前环境不支持摄像头预览（外网需 HTTPS）。', true);
+          return;
+        }
+        navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(function (stream) {
+          camStream = stream;
+          document.getElementById('local-cam').srcObject = stream;
+          document.getElementById('cam-start-btn').setAttribute('hidden', 'hidden');
+          document.getElementById('cam-stop-btn').removeAttribute('hidden');
+        }).catch(function () {
+          API.showMessage(msgEl, '未开启摄像头权限；你仍可继续进行语音/文字模拟面试。', true);
+        });
+      }
+
+      function stopCamera() {
+        if (camStream) {
+          camStream.getTracks().forEach(function (t) { t.stop(); });
+          camStream = null;
+        }
+        var video = document.getElementById('local-cam');
+        if (video) { video.srcObject = null; }
+        document.getElementById('cam-start-btn').removeAttribute('hidden');
+        document.getElementById('cam-stop-btn').setAttribute('hidden', 'hidden');
+      }
+
       function previewLocalAudio() {
         var input = document.getElementById('audio-file');
         var file = input.files && input.files[0];
@@ -279,10 +487,6 @@
         API.showMessage(audioMsgEl, '已载入本地录音，可点击播放器回放。', false);
       }
 
-      /** 用浏览器内置 TTS 朗读 next_question.text。该字段来自
-       *  POST /interviews、GET /interviews/{id}、POST /interviews/{id}/answers
-       *  响应的 data.next_question，由 renderQuestion() 存进 nextQuestion。
-       *  纯前端、零新接口；必须由用户点击触发，避免浏览器自动播放限制。 */
       function speakQuestion() {
         if (!nextQuestion || !nextQuestion.text) {
           API.showMessage(msgEl, '当前没有可朗读的问题', true);
@@ -305,6 +509,12 @@
         renderLists(null);
         window.CareerUI.attachCounter(document.getElementById('answer-text'), 2, 4000);
       });
+      document.getElementById('mode-voice').addEventListener('click', function () { setMode('voice'); });
+      document.getElementById('mode-video').addEventListener('click', function () { setMode('video'); });
+      document.getElementById('cam-start-btn').addEventListener('click', startCamera);
+      document.getElementById('cam-stop-btn').addEventListener('click', stopCamera);
+      document.getElementById('record-btn').addEventListener('click', startRecording);
+      document.getElementById('stop-record-btn').addEventListener('click', stopRecording);
       document.getElementById('audio-file').addEventListener('change', previewLocalAudio);
       document.getElementById('speak-btn').addEventListener('click', speakQuestion);
       document.getElementById('start-btn').addEventListener('click', start);

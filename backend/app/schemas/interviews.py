@@ -17,6 +17,8 @@ if _HAS_PYDANTIC:
     class InterviewCreateRequest(BaseModel):
         resume_id: Optional[str] = Field(default=None,
                                          description="可选：关联简历 ID")
+        mode: Optional[str] = Field(default="voice",
+                                    description="可选：面试模式 voice(电话语音) / video(轻视频)")
 
     class AnswerRequest(BaseModel):
         question_id: str = Field(..., min_length=1, max_length=64,
@@ -29,6 +31,7 @@ else:
     @dataclass
     class InterviewCreateRequest:  # type: ignore[no-redef]
         resume_id: Optional[str] = None
+        mode: Optional[str] = "voice"
 
     @dataclass
     class AnswerRequest:  # type: ignore[no-redef]

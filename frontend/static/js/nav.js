@@ -15,6 +15,7 @@
   var AUTH_ITEMS = [
     { href: '/', label: '首页' },
     { href: '/me.html', label: '我的' },
+    { href: '/explore.html', label: '去向探索' },
     { href: '/jobs.html', label: '企业需求' },
     { href: '/skills.html', label: '技能分析' },
     { href: '/profile.html', label: '技能自评' },

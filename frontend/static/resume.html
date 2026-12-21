@@ -6,6 +6,26 @@
   <title>AI 简历 - 职业发展助手</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    .rb-layout { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+    .rb-modules, .rb-editor, .rb-preview { background: var(--card); border: 1px solid var(--border); border-radius: var(--border-radius-lg); padding: 14px; }
+    .rb-modules { position: sticky; top: 14px; }
+    .rb-modules h2, .rb-editor h2 { font-size: 14px; margin: 0 0 10px; }
+    .rb-module-btn { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--muted-foreground);
+      padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; margin-bottom: 2px; }
+    .rb-module-btn:hover, .rb-module-btn.active { background: var(--secondary); color: var(--foreground); }
+    .rb-panel { padding: 10px 0 14px; border-bottom: 1px solid var(--border); }
+    .rb-panel:last-child { border-bottom: 0; }
+    .rb-panel h3 { font-size: 13px; margin: 0 0 8px; }
+    .rb-theme-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+    .rb-theme-btn { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+    .rb-theme-btn.active { border-color: var(--foreground); }
+    .rb-photo { width: 72px; height: 92px; object-fit: cover; border: 1px solid var(--border); border-radius: 6px; display: block; margin-top: 8px; }
+    .rb-preview { position: sticky; top: 14px; }
+    .rb-preview iframe { width: 100%; height: 70vh; min-height: 420px; border: 1px solid var(--border); border-radius: 8px; background: #fff; margin-top: 10px; }
+    .rb-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+    @media (max-width: 980px) { .rb-layout { grid-template-columns: 1fr; } .rb-modules, .rb-preview { position: static; } }
+  </style>
 </head>
 <body>
   <header class="site-header">
@@ -20,56 +40,114 @@
     <h1 class="page-title">AI 简历（A4 单页）</h1>
     <p class="page-sub">填写信息后可预览并导出 A4 单页 PDF。</p>
 
-    <div class="grid">
-      <section class="card">
-        <h2>简历内容</h2>
-        <form id="resume-form" autocomplete="off">
-          <label for="resume-id">已有简历（可选，用于载入 / 编辑）</label>
-          <div class="row">
-            <input id="resume-id" type="text" maxlength="32" placeholder="可留空，新建时自动生成">
-            <button class="ghost" type="button" id="load-btn">载入</button>
+    <form id="resume-form" autocomplete="off">
+      <div class="rb-layout">
+        <aside class="rb-modules">
+          <h2>简历模块</h2>
+          <button class="rb-module-btn" type="button" data-target="rb-basic">基本信息</button>
+          <button class="rb-module-btn" type="button" data-target="rb-intro">个人简介</button>
+          <button class="rb-module-btn" type="button" data-target="rb-edu">教育经历</button>
+          <button class="rb-module-btn" type="button" data-target="rb-intern">实习经历</button>
+          <button class="rb-module-btn" type="button" data-target="rb-project">项目经历</button>
+          <button class="rb-module-btn" type="button" data-target="rb-skill">专业技能</button>
+          <button class="rb-module-btn" type="button" data-target="rb-review">自我评价</button>
+          <button class="rb-module-btn" type="button" data-target="rb-theme">主题设置</button>
+          <p class="muted" style="margin-top:10px;font-size:12px">点击模块定位到右侧编辑区；所有内容均可编辑。</p>
+        </aside>
+
+        <section class="rb-editor">
+          <div class="rb-panel" id="rb-basic">
+            <h3>基本信息</h3>
+            <label for="resume-id">已有简历（可选，用于载入 / 编辑）</label>
+            <div class="row">
+              <input id="resume-id" type="text" maxlength="32" placeholder="可留空，新建时自动生成">
+              <button class="ghost" type="button" id="load-btn">载入</button>
+            </div>
+            <label for="name">姓名</label>
+            <input id="name" type="text" maxlength="40" placeholder="例如 张新洋">
+            <label for="title">简历标题</label>
+            <input id="title" type="text" maxlength="80" placeholder="例如 张三 - AI 算法实习生">
+            <div class="row">
+              <div style="flex:1"><label for="phone">电话</label><input id="phone" type="text" maxlength="40" placeholder="例如 13800000000"></div>
+              <div style="flex:1"><label for="email">邮箱</label><input id="email" type="text" maxlength="120" placeholder="例如 name@example.com"></div>
+            </div>
+            <label for="github">GitHub / 个人主页</label>
+            <input id="github" type="text" maxlength="200" placeholder="例如 https://github.com/username">
+            <label for="photo-file">头像（可选，PNG / JPG / WebP，≤2MB）</label>
+            <input id="photo-file" type="file" accept="image/png,image/jpeg,image/webp">
+            <img id="photo-preview" class="rb-photo" alt="头像预览" hidden>
+            <button class="link-btn" type="button" id="photo-clear" hidden>移除头像</button>
           </div>
 
-          <label for="title">简历标题</label>
-          <input id="title" type="text" maxlength="80" placeholder="例如 张三 - AI 算法实习生">
-
-          <label for="summary">个人简介</label>
-          <textarea id="summary" maxlength="400" placeholder="一句话说明专业背景、方向与代表成果"></textarea>
-
-          <label for="skill-input">技能标签（逐个添加）</label>
-          <div class="row">
-            <input id="skill-input" type="text" maxlength="64" placeholder="例如 Python">
-            <button class="ghost" type="button" id="add-skill-btn">加入技能</button>
+          <div class="rb-panel" id="rb-intro">
+            <h3>个人简介</h3>
+            <label for="summary">简介内容</label>
+            <textarea id="summary" maxlength="400" placeholder="一句话说明专业背景、方向与代表成果"></textarea>
           </div>
-          <ul class="list" id="skill-list"></ul>
 
-          <h3>项目经历</h3>
-          <div class="row">
-            <button class="ghost" type="button" id="add-project-btn">新增项目</button>
+          <div class="rb-panel" id="rb-edu">
+            <h3>教育经历</h3>
+            <label for="education">教育经历（文字版，兼容旧简历）</label>
+            <input id="education" type="text" maxlength="120" placeholder="例如 中国计量大学 人工智能 本科 2023-2027">
+            <div class="row" style="margin-top:8px">
+              <button class="ghost" type="button" id="add-edu-btn">新增结构化教育</button>
+            </div>
+            <div id="edu-list"></div>
           </div>
-          <div id="project-list"></div>
 
-          <label for="education">教育经历</label>
-          <input id="education" type="text" maxlength="120" placeholder="例如 中国计量大学 人工智能 本科 2023-2027">
+          <div class="rb-panel" id="rb-intern">
+            <h3>实习经历</h3>
+            <div class="row"><button class="ghost" type="button" id="add-intern-btn">新增实习</button></div>
+            <div id="intern-list"></div>
+          </div>
 
-          <button class="primary" type="submit" id="save-btn">保存简历</button>
-          <div class="msg" id="msg"></div>
-        </form>
-      </section>
+          <div class="rb-panel" id="rb-project">
+            <h3>项目经历</h3>
+            <div class="row"><button class="ghost" type="button" id="add-project-btn">新增项目</button></div>
+            <div id="project-list"></div>
+          </div>
 
-      <section class="card">
-        <h2>预览与导出</h2>
-        <p class="muted">预览与导出的 PDF 版式一致。</p>
-        <div class="row">
-          <button class="ghost" type="button" id="preview-btn">刷新预览</button>
-          <button class="ghost" type="button" id="pdf-btn">导出 PDF</button>
-        </div>
-        <div class="msg" id="pdf-result"></div>
-        <iframe id="resume-preview" title="简历预览"
-                style="width:100%;height:60vh;min-height:320px;max-height:520px;border:1px solid #e1e7f0;border-radius:8px;background:#fff;margin-top:10px"></iframe>
-        <p class="muted" id="page-info">尚未生成预览。</p>
-      </section>
-    </div>
+          <div class="rb-panel" id="rb-skill">
+            <h3>专业技能</h3>
+            <label for="skill-input">技能标签（逐个添加）</label>
+            <div class="row">
+              <input id="skill-input" type="text" maxlength="64" placeholder="例如 Python">
+              <button class="ghost" type="button" id="add-skill-btn">加入技能</button>
+            </div>
+            <ul class="list" id="skill-list"></ul>
+          </div>
+
+          <div class="rb-panel" id="rb-review">
+            <h3>自我评价</h3>
+            <label for="self_review">自评内容</label>
+            <textarea id="self_review" maxlength="600" placeholder="例如 学习能力强，具备良好的团队协作与文档习惯"></textarea>
+          </div>
+
+          <div class="rb-panel" id="rb-theme">
+            <h3>主题色</h3>
+            <div class="rb-theme-swatches" id="theme-swatches"></div>
+            <p class="muted" style="font-size:12px">主题色同时影响预览与导出的 PDF。</p>
+          </div>
+
+          <div style="margin-top:14px">
+            <button class="primary" type="submit" id="save-btn">保存简历</button>
+            <div class="msg" id="msg"></div>
+          </div>
+        </section>
+
+        <section class="rb-preview">
+          <h2>预览与导出</h2>
+          <p class="muted">预览与导出的 PDF 版式一致。</p>
+          <div class="row">
+            <button class="ghost" type="button" id="preview-btn">刷新预览</button>
+            <button class="ghost" type="button" id="pdf-btn">导出 PDF</button>
+          </div>
+          <div class="msg" id="pdf-result"></div>
+          <iframe id="resume-preview" title="简历预览"></iframe>
+          <p class="muted" id="page-info">尚未生成预览。</p>
+        </section>
+      </div>
+    </form>
   </main>
 
   <script src="/static/js/api.js"></script>
@@ -80,14 +158,23 @@
     (function () {
       'use strict';
       var API = window.CareerAPI, Auth = window.CareerAuth;
-      var skills = [];
-      var projects = [];
-      var currentId = '';
+      var THEMES = [
+        {key: 'blue', color: '#2563eb'}, {key: 'teal', color: '#0d9488'},
+        {key: 'purple', color: '#7c3aed'}, {key: 'amber', color: '#d97706'},
+        {key: 'rose', color: '#e11d48'}, {key: 'gray', color: '#4b5563'}
+      ];
+      var skills = [], projects = [], educationItems = [], internships = [];
+      var currentId = '', theme = 'blue', photoData = '';
 
       var msgEl = document.getElementById('msg');
       var pdfMsgEl = document.getElementById('pdf-result');
       var pageInfoEl = document.getElementById('page-info');
       var frame = document.getElementById('resume-preview');
+
+      function setText(id, value) {
+        var el = document.getElementById(id);
+        if (el) { el.value = value || ''; }
+      }
 
       function renderSkills() {
         var ul = document.getElementById('skill-list');
@@ -96,16 +183,11 @@
           var li = document.createElement('li');
           var span = document.createElement('span');
           span.className = 'tag';
-          span.textContent = name;              // 用户输入一律 textContent
+          span.textContent = name;
           li.appendChild(span);
           var rm = document.createElement('button');
-          rm.type = 'button';
-          rm.className = 'link-btn';
-          rm.textContent = '移除';
-          rm.addEventListener('click', function () {
-            skills.splice(index, 1);
-            renderSkills();
-          });
+          rm.type = 'button'; rm.className = 'link-btn'; rm.textContent = '移除';
+          rm.addEventListener('click', function () { skills.splice(index, 1); renderSkills(); });
           li.appendChild(rm);
           ul.appendChild(li);
         });
@@ -116,77 +198,147 @@
         box.textContent = '';
         projects.forEach(function (item, index) {
           var wrap = document.createElement('div');
-          wrap.style.marginBottom = '10px';
-
-          var titleLabel = document.createElement('label');
-          titleLabel.textContent = '项目名称';
-          wrap.appendChild(titleLabel);
-          var titleInput = document.createElement('input');
-          titleInput.type = 'text';
-          titleInput.maxLength = 80;
+          wrap.className = 'rb-item';
+          var titleLabel = document.createElement('label'); titleLabel.textContent = '项目名称'; wrap.appendChild(titleLabel);
+          var titleInput = document.createElement('input'); titleInput.type = 'text'; titleInput.maxLength = 80;
           titleInput.value = item.title || '';
-          titleInput.addEventListener('input', function () {
-            projects[index].title = titleInput.value;
-          });
+          titleInput.addEventListener('input', function () { projects[index].title = titleInput.value; });
           wrap.appendChild(titleInput);
-
-          var descLabel = document.createElement('label');
-          descLabel.textContent = '项目描述';
-          wrap.appendChild(descLabel);
-          var descInput = document.createElement('textarea');
-          descInput.maxLength = 300;
+          var periodLabel = document.createElement('label'); periodLabel.textContent = '时间（可选）'; wrap.appendChild(periodLabel);
+          var periodInput = document.createElement('input'); periodInput.type = 'text'; periodInput.maxLength = 60;
+          periodInput.value = item.period || '';
+          periodInput.addEventListener('input', function () { projects[index].period = periodInput.value; });
+          wrap.appendChild(periodInput);
+          var descLabel = document.createElement('label'); descLabel.textContent = '项目描述'; wrap.appendChild(descLabel);
+          var descInput = document.createElement('textarea'); descInput.maxLength = 300;
           descInput.value = item.description || '';
-          descInput.addEventListener('input', function () {
-            projects[index].description = descInput.value;
-          });
+          descInput.addEventListener('input', function () { projects[index].description = descInput.value; });
           wrap.appendChild(descInput);
-
-          var rm = document.createElement('button');
-          rm.type = 'button';
-          rm.className = 'link-btn';
-          rm.textContent = '删除该项目';
-          rm.addEventListener('click', function () {
-            projects.splice(index, 1);
-            renderProjects();
-          });
+          var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link-btn'; rm.textContent = '删除该项目';
+          rm.addEventListener('click', function () { projects.splice(index, 1); renderProjects(); });
           wrap.appendChild(rm);
           box.appendChild(wrap);
         });
       }
 
+      function renderEdu() {
+        var box = document.getElementById('edu-list');
+        box.textContent = '';
+        educationItems.forEach(function (item, index) {
+          var wrap = document.createElement('div'); wrap.className = 'rb-item';
+          [['school', '学校名称', 80], ['degree', '学历', 40], ['major', '专业', 60],
+           ['period', '起止时间', 60], ['description', '学校简介 / 主干课程', 300]].forEach(function (spec) {
+            var label = document.createElement('label'); label.textContent = spec[1]; wrap.appendChild(label);
+            var input = document.createElement('input'); input.type = 'text'; input.maxLength = spec[2];
+            input.value = item[spec[0]] || '';
+            input.addEventListener('input', function () { educationItems[index][spec[0]] = input.value; });
+            wrap.appendChild(input);
+          });
+          var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link-btn'; rm.textContent = '删除该教育';
+          rm.addEventListener('click', function () { educationItems.splice(index, 1); renderEdu(); });
+          wrap.appendChild(rm);
+          box.appendChild(wrap);
+        });
+      }
+
+      function renderInternships() {
+        var box = document.getElementById('intern-list');
+        box.textContent = '';
+        internships.forEach(function (item, index) {
+          var wrap = document.createElement('div'); wrap.className = 'rb-item';
+          [['company', '公司名称', 80], ['role', '岗位名称', 60], ['period', '起止时间', 60],
+           ['description', '实习描述', 600]].forEach(function (spec) {
+            var label = document.createElement('label'); label.textContent = spec[1]; wrap.appendChild(label);
+            var input = document.createElement('input'); input.type = 'text'; input.maxLength = spec[2];
+            input.value = item[spec[0]] || '';
+            input.addEventListener('input', function () { internships[index][spec[0]] = input.value; });
+            wrap.appendChild(input);
+          });
+          var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link-btn'; rm.textContent = '删除该实习';
+          rm.addEventListener('click', function () { internships.splice(index, 1); renderInternships(); });
+          wrap.appendChild(rm);
+          box.appendChild(wrap);
+        });
+      }
+
+      function renderThemes() {
+        var box = document.getElementById('theme-swatches');
+        box.textContent = '';
+        THEMES.forEach(function (t) {
+          var btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'rb-theme-btn' + (t.key === theme ? ' active' : '');
+          btn.style.background = t.color; btn.title = t.key;
+          btn.setAttribute('aria-label', '主题 ' + t.key);
+          btn.addEventListener('click', function () { theme = t.key; renderThemes(); });
+          box.appendChild(btn);
+        });
+      }
+
       function payload() {
-        var data = {
+        return {
           title: document.getElementById('title').value.trim(),
           summary: document.getElementById('summary').value.trim(),
           skills: skills.slice(),
           projects: projects.map(function (item) {
-            return {title: (item.title || '').trim(), description: (item.description || '').trim()};
+            return {title: (item.title || '').trim(), description: (item.description || '').trim(),
+                    period: (item.period || '').trim()};
           }),
-          education: document.getElementById('education').value.trim()
+          education: document.getElementById('education').value.trim(),
+          name: document.getElementById('name').value.trim(),
+          phone: document.getElementById('phone').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          github: document.getElementById('github').value.trim(),
+          photo: photoData,
+          theme: theme,
+          education_items: educationItems.map(function (item) {
+            var out = {}; Object.keys(item).forEach(function (k) { out[k] = (item[k] || '').trim(); }); return out;
+          }),
+          internships: internships.map(function (item) {
+            var out = {}; Object.keys(item).forEach(function (k) { out[k] = (item[k] || '').trim(); }); return out;
+          }),
+          self_review: document.getElementById('self_review').value.trim()
         };
-        return data;
       }
 
       function fillForm(resume) {
-        document.getElementById('title').value = resume.title || '';
-        document.getElementById('summary').value = resume.summary || '';
-        document.getElementById('education').value = resume.education || '';
+        setText('title', resume.title);
+        setText('summary', resume.summary);
+        setText('education', resume.education);
+        setText('name', resume.name);
+        setText('phone', resume.phone);
+        setText('email', resume.email);
+        setText('github', resume.github);
+        setText('self_review', resume.self_review);
         skills = (resume.skills || []).slice();
         projects = (resume.projects || []).map(function (item) {
-          return {title: item.title || '', description: item.description || ''};
+          return {title: item.title || '', description: item.description || '', period: item.period || ''};
         });
+        educationItems = (resume.education_items || []).map(function (item) {
+          return {school: item.school || '', degree: item.degree || '', major: item.major || '',
+                  period: item.period || '', description: item.description || ''};
+        });
+        internships = (resume.internships || []).map(function (item) {
+          return {company: item.company || '', role: item.role || '', period: item.period || '',
+                  description: item.description || ''};
+        });
+        theme = resume.theme || 'blue';
+        photoData = resume.photo || '';
+        showPhoto();
         currentId = resume.resume_id || '';
         document.getElementById('resume-id').value = currentId;
-        renderSkills();
-        renderProjects();
+        renderSkills(); renderProjects(); renderEdu(); renderInternships(); renderThemes();
+      }
+
+      function showPhoto() {
+        var img = document.getElementById('photo-preview');
+        var clear = document.getElementById('photo-clear');
+        if (photoData) { img.src = photoData; img.removeAttribute('hidden'); clear.removeAttribute('hidden'); }
+        else { img.removeAttribute('src'); img.setAttribute('hidden', ''); clear.setAttribute('hidden', ''); }
       }
 
       function handleError(res, target) {
-        // 服务端已把 E_RESUME_TOO_LONG 的 message 写成「预计 x 页，超过上限，请精简」
         var text = res.message || res.code || '请求失败';
-        if (res.code === 'E_RESUME_TOO_LONG') {
-          text = '内容超出 A4 1.5 页上限：' + text;
-        }
+        if (res.code === 'E_RESUME_TOO_LONG') { text = '内容超出 A4 1.5 页上限：' + text; }
         API.showMessage(target, text, true);
       }
 
@@ -215,10 +367,8 @@
           .then(function (res) {
             window.CareerUI.setLoading(previewBtn, false);
             if (!res.ok) { handleError(res, pdfMsgEl); return; }
-            // 服务端模板已对用户输入做过 HTML 转义；用 srcdoc 隔离，不写入宿主页
             frame.srcdoc = res.data.html || '';
-            pageInfoEl.textContent = '模板：' + (res.data.template || '')
-              + ' ｜ 估算页数：' + res.data.estimated_pages;
+            pageInfoEl.textContent = '估算页数：' + res.data.estimated_pages;
             API.showMessage(pdfMsgEl, '预览已生成，可导出 PDF。', false);
           });
       }
@@ -254,32 +404,34 @@
             window.CareerUI.setLoading(pdfBtn, false);
             if (!res.ok) { handleError(res, pdfMsgEl); return; }
             var data = res.data;
-            API.showMessage(pdfMsgEl, '已生成 ' + data.pdf_pages
-              + ' 页 PDF，正在下载…', false);
+            API.showMessage(pdfMsgEl, '已生成 ' + data.pdf_pages + ' 页 PDF，正在下载…', false);
             var binary = atob(data.content_base64 || '');
             var bytes = new Uint8Array(binary.length);
             for (var i = 0; i < binary.length; i += 1) { bytes[i] = binary.charCodeAt(i); }
             var blob = new Blob([bytes], {type: 'application/pdf'});
             var url = URL.createObjectURL(blob);
             var link = document.createElement('a');
-            link.href = url;
-            link.download = (currentId || 'resume') + '.pdf';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            link.href = url; link.download = (currentId || 'resume') + '.pdf';
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
             URL.revokeObjectURL(url);
             API.showMessage(pdfMsgEl, '已导出：实测 ' + data.pdf_pages + ' 页 / 上限 '
               + data.page_limit + ' 页，' + data.bytes + ' 字节，引擎 ' + data.engine, false);
-            pageInfoEl.textContent = 'PDF 实测页数：' + data.pdf_pages
-              + '（上限 ' + data.page_limit + '）';
+            pageInfoEl.textContent = 'PDF 实测页数：' + data.pdf_pages + '（上限 ' + data.page_limit + '）';
           });
       }
 
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
-        renderSkills();
-        renderProjects();
+        renderSkills(); renderProjects(); renderEdu(); renderInternships(); renderThemes();
         window.CareerUI.attachCounter(document.getElementById('summary'), 0, 400);
+        document.querySelectorAll('.rb-module-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.querySelectorAll('.rb-module-btn').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            var target = document.getElementById(btn.getAttribute('data-target'));
+            if (target) { target.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+          });
+        });
       });
       document.getElementById('add-skill-btn').addEventListener('click', function () {
         var input = document.getElementById('skill-input');
@@ -289,21 +441,39 @@
           API.showMessage(msgEl, '该技能已在列表中', true); return;
         }
         if (skills.length >= 20) { API.showMessage(msgEl, '技能最多 20 项', true); return; }
-        skills.push(name);
-        input.value = '';
-        renderSkills();
+        skills.push(name); input.value = ''; renderSkills();
       });
       document.getElementById('add-project-btn').addEventListener('click', function () {
         if (projects.length >= 8) { API.showMessage(msgEl, '项目最多 8 项', true); return; }
-        projects.push({title: '', description: ''});
-        renderProjects();
+        projects.push({title: '', description: '', period: ''}); renderProjects();
+      });
+      document.getElementById('add-edu-btn').addEventListener('click', function () {
+        if (educationItems.length >= 6) { API.showMessage(msgEl, '教育经历最多 6 项', true); return; }
+        educationItems.push({school: '', degree: '', major: '', period: '', description: ''}); renderEdu();
+      });
+      document.getElementById('add-intern-btn').addEventListener('click', function () {
+        if (internships.length >= 8) { API.showMessage(msgEl, '实习经历最多 8 项', true); return; }
+        internships.push({company: '', role: '', period: '', description: ''}); renderInternships();
+      });
+      document.getElementById('photo-file').addEventListener('change', function (ev) {
+        var file = ev.target.files && ev.target.files[0];
+        if (!file) { return; }
+        if (file.size > 2 * 1024 * 1024) { API.showMessage(msgEl, '头像不得超过 2MB', true); ev.target.value = ''; return; }
+        if (['image/png', 'image/jpeg', 'image/webp'].indexOf(file.type) < 0) {
+          API.showMessage(msgEl, '头像仅支持 PNG / JPG / WebP', true); ev.target.value = ''; return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () { photoData = String(reader.result || ''); showPhoto(); };
+        reader.readAsDataURL(file);
+      });
+      document.getElementById('photo-clear').addEventListener('click', function () {
+        photoData = ''; document.getElementById('photo-file').value = ''; showPhoto();
       });
       document.getElementById('load-btn').addEventListener('click', loadResume);
       document.getElementById('preview-btn').addEventListener('click', refreshPreview);
       document.getElementById('pdf-btn').addEventListener('click', exportPdf);
       document.getElementById('resume-form').addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        save();
+        ev.preventDefault(); save();
       });
     })();
   </script>

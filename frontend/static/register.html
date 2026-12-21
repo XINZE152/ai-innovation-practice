@@ -35,6 +35,15 @@
             <option value="teacher">教师</option>
             <option value="alumnus">校友</option>
           </select>
+          <label for="grade">年级（学生可选，用于低年级引导）</label>
+          <select id="grade" name="grade">
+            <option value="">暂不填写</option>
+            <option value="大一">大一</option>
+            <option value="大二">大二</option>
+            <option value="大三">大三</option>
+            <option value="大四">大四</option>
+            <option value="研究生">研究生</option>
+          </select>
           <label for="email">邮箱（可选）</label>
           <input id="email" name="email" type="email" maxlength="128">
           <button class="primary" type="submit" id="submit-btn">注册</button>
@@ -68,6 +77,8 @@
           display_name: document.getElementById('display_name').value.trim(),
           role: document.getElementById('role').value
         };
+        var grade = document.getElementById('grade').value;
+        if (grade) { payload.grade = grade; }
         var email = document.getElementById('email').value.trim();
         if (email) { payload.email = email; }
         window.CareerUI.setLoading(btn, true);

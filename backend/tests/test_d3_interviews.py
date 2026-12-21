@@ -234,6 +234,104 @@ class D3InterviewTests(TempDataMixin, unittest.TestCase):
         )
         self.assertEqual(body["data"]["interview"]["state"], "round_one")
 
+    # FIX-ITV-01：连续短答不得触发追问死循环（每题最多追问 1 次）
+    def test_08_short_answers_never_loop_infinitely(self) -> None:
+        principal, interview = self._create()
+        interview_id = interview["interview_id"]
+        steps = 0
+        current = interview
+        while steps < 20:
+            steps += 1
+            _, body = dispatch(
+                get_interview_handler, interview_id, principal,
+                self.runtime.interviews,
+            )
+            current = body["data"]["interview"]
+            if current["state"] == "completed":
+                break
+            next_q = body["data"]["next_question"]
+            self.assertIsNotNone(next_q)
+            status, ans_body = dispatch(
+                answer_handler, interview_id,
+                {"question_id": next_q["question_id"], "answer_text": "不会"},
+                principal, self.runtime.interviews,
+            )
+            self.assertEqual(status, 200)
+            if next_q.get("is_followup"):
+                self.assertIsNone(ans_body["data"]["followup"])
+        self.assertEqual(current["state"], "completed")
+        # 一面 3 主 + 3 追问 + 二面 3 主 + 3 追问 = 12 题
+        self.assertLessEqual(len(current["questions"]), 12)
+        self.assertIsNotNone(current["report"])
+
+    # FEAT-ITV-02：视频模式 + 读简历生成针对性问题 + 完成后产出复盘报告
+    def test_09_resume_aware_video_mode_and_report(self) -> None:
+        from app.api.resumes import create_resume_handler
+
+        principal = self._principal()
+        r_status, r_body = dispatch(
+            create_resume_handler,
+            {
+                "title": "大模型应用实习生",
+                "summary": "熟悉 Python 与 RAG 检索增强生成",
+                "skills": ["Python", "RAG", "FastAPI"],
+                "projects": [
+                    {"title": "校园RAG问答助手", "description": "完成文档切片与向量检索，准确率提升20%"}
+                ],
+                "education": "人工智能本科",
+            },
+            principal,
+            self.runtime.resumes,
+        )
+        self.assertEqual(r_status, 201)
+        resume_id = r_body["data"]["resume"]["resume_id"]
+
+        status, body = dispatch(
+            create_interview_handler,
+            {"resume_id": resume_id, "mode": "video"},
+            principal,
+            self.runtime.interviews,
+        )
+        self.assertEqual(status, 201)
+        interview = body["data"]["interview"]
+        self.assertEqual(interview["mode"], "video")
+        q_texts = " ".join(q["text"] for q in interview["questions"])
+        self.assertIn("校园RAG问答助手", q_texts)
+
+        bad_status, _ = dispatch(
+            create_interview_handler,
+            {"resume_id": None, "mode": "invalid"},
+            principal,
+            self.runtime.interviews,
+        )
+        self.assertEqual(bad_status, 422)
+
+        interview_id = interview["interview_id"]
+        guard = 0
+        current = interview
+        while guard < 20:
+            guard += 1
+            _, g_body = dispatch(
+                get_interview_handler, interview_id, principal,
+                self.runtime.interviews,
+            )
+            current = g_body["data"]["interview"]
+            if current["state"] == "completed":
+                break
+            next_q = g_body["data"]["next_question"]
+            dispatch(
+                answer_handler, interview_id,
+                {"question_id": next_q["question_id"], "answer_text": self._rich_answer()},
+                principal, self.runtime.interviews,
+            )
+        self.assertEqual(current["state"], "completed")
+        report = current["report"]
+        self.assertIsInstance(report, dict)
+        self.assertIn("overall_score", report)
+        self.assertIn("question_reviews", report)
+        self.assertGreaterEqual(len(report["question_reviews"]), 6)
+        self.assertIn("需人工核对", report["disclaimer"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

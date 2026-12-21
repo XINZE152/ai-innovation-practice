@@ -50,6 +50,23 @@
       <div class="msg" id="board-msg"></div>
       <div class="board-algo" id="board-algo">尚未查询。选择岗位后点击「查询推荐」，这里会显示匹配依据与候选人。</div>
       <ul class="list" id="board-list"></ul>
+      <div class="row" style="margin-top:10px;align-items:center;flex-wrap:wrap;gap:8px">
+        <button class="primary" type="button" id="board-download">一键打包下载所选简历 ZIP</button>
+        <button class="ghost" type="button" id="board-brief-btn">生成一页纸能力缺口简报</button>
+        <span class="muted" id="board-selected-count">已勾选 0 名已授权候选人</span>
+      </div>
+      <div class="msg" id="board-download-msg"></div>
+      <section id="brief-card" hidden style="margin-top:12px;border:1px solid #cbd5e1;border-radius:8px;padding:14px;background:#f8fafc">
+        <div class="status-head">
+          <h3 style="margin:0">专业能力缺口简报（一页纸）</h3>
+          <span class="status-badge">规则生成 / 需人工核对</span>
+        </div>
+        <p class="muted" id="brief-summary" style="margin:8px 0"></p>
+        <h4 style="margin:8px 0 4px">高频缺失技能 Top N</h4>
+        <div id="brief-missing-bars"></div>
+        <p id="brief-advice" style="margin:8px 0;font-size:14px"></p>
+        <button class="ghost" type="button" id="board-brief-print">打印 / 存为 PDF</button>
+      </section>
       <h3>定制简历预览（可选）</h3>
       <div class="row">
         <select id="board-student" aria-label="选择候选人"></select>
@@ -57,7 +74,30 @@
       </div>
       <div class="msg" id="board-preview-msg"></div>
       <iframe class="board-frame" id="board-frame" title="定制简历预览" hidden></iframe>
-      <p class="status-foot">规则生成 / 需人工核对：预览内容由服务端模板对已有技能与项目重新排序生成，不编造经历；导出授权仍逐份校验，本看板不触发批量下载。</p>
+      <p class="status-foot">规则生成 / 需人工核对：预览与打包内容由服务端模板对已有技能与项目重新组织生成，不编造经历；批量下载 ZIP 含定制简历（PDF/HTML）与推荐汇总表 CSV，仅打包已开启导出授权的候选人。</p>
+    </section>
+
+    <section class="card" id="teacher-import" hidden style="margin-top:16px">
+      <div class="status-head">
+        <h2>教师端 · 批量导入学生名单（CSV / Excel 粘贴）</h2>
+        <span class="status-badge">仅教师可见</span>
+      </div>
+      <p class="muted">支持上传 CSV 文件，或直接从 Excel / WPS 复制多行（账号、姓名、邮箱、年级、初始密码）粘贴到下方输入框。复用现有注册接口逐条创建学生账号，不会退出当前教师登录态。</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="ghost" type="button" id="import-template-btn">下载 CSV 模板</button>
+        <input id="import-file" type="file" accept=".csv,.txt" style="width:auto">
+      </div>
+      <label for="import-paste">或直接从 Excel 复制粘贴（表头可选，支持逗号或制表符分隔）</label>
+      <textarea id="import-paste" rows="5" placeholder="示例（制表符或逗号分隔）：&#10;account,display_name,email,grade,password&#10;20240101,张三,zhangsan@example.com,大三,Stu2026pass"></textarea>
+      <label for="import-default-pwd">缺省初始密码（可选；留空时为缺失密码的行自动生成 10 位随机合规密码）</label>
+      <input id="import-default-pwd" type="text" maxlength="64" placeholder="至少 8 位且同时包含字母与数字">
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="ghost" type="button" id="import-preview-btn">解析并预览</button>
+        <button class="primary" type="button" id="import-start-btn" disabled>开始批量创建</button>
+        <button class="ghost" type="button" id="import-export-btn" disabled>导出结果 CSV</button>
+      </div>
+      <div class="msg" id="import-msg"></div>
+      <ul class="list" id="import-preview-list" style="margin-top:8px"></ul>
     </section>
   </main>
 
@@ -147,6 +187,18 @@
         items.forEach(function (item) {
           var li = document.createElement('li');
           var head = document.createElement('div');
+          if (item.export_authorized) {
+            var chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.className = 'board-chk';
+            chk.value = String(item.user_id || '');
+            chk.checked = true;
+            chk.style.width = 'auto';
+            chk.style.marginRight = '8px';
+            chk.setAttribute('aria-label', '选择 ' + String(item.display_name || item.user_id || ''));
+            chk.addEventListener('change', updateSelectedCount);
+            head.appendChild(chk);
+          }
           var name = document.createElement('span');
           name.className = 'board-person';
           name.textContent = String(item.display_name || item.user_id || '');
@@ -201,6 +253,7 @@
           addOption(studentSelect, String(item.user_id || ''),
             String(item.display_name || item.user_id || ''));
         });
+        updateSelectedCount();
       }
 
       function query() {
@@ -218,6 +271,7 @@
             return;
           }
           lastJobId = jobId;
+          window.__lastBoardData = res.data;
           renderAlgorithm(res.data);
           renderCandidates(res.data.items || []);
           API.showMessage(msg, '规则生成 / 需人工核对：已展示 ' + String((res.data.items || []).length) + ' 名候选人。', false);
@@ -247,6 +301,299 @@
         });
       }
 
+      function getSelectedIds() {
+        var nodes = document.querySelectorAll('#board-list .board-chk:checked');
+        var ids = [];
+        for (var i = 0; i < nodes.length; i += 1) {
+          if (nodes[i].value) { ids.push(nodes[i].value); }
+        }
+        return ids;
+      }
+
+      function updateSelectedCount() {
+        var ids = getSelectedIds();
+        setText('board-selected-count', '已勾选 ' + String(ids.length) + ' 名已授权候选人');
+      }
+
+      function downloadSelected() {
+        var jobId = document.getElementById('board-job').value || lastJobId;
+        var ids = getSelectedIds();
+        var msg = document.getElementById('board-download-msg');
+        var btn = document.getElementById('board-download');
+        if (!jobId) { API.showMessage(msg, '请先选择岗位并查询推荐', true); return; }
+        if (!ids.length) { API.showMessage(msg, '请至少勾选一名已开启导出授权的候选人', true); return; }
+        window.CareerUI.setLoading(btn, true);
+        API.showMessage(msg, '正在打包定制简历（含 PDF/HTML 与汇总表 CSV）…', false);
+        API.post('/api/v1/recommendations/download',
+          { job_id: jobId, student_ids: ids }).then(function (res) {
+          window.CareerUI.setLoading(btn, false);
+          if (!res.ok) {
+            API.showMessage(msg, '打包下载失败：' + (res.message || res.code), true);
+            return;
+          }
+          var b64 = String(res.data.content_base64 || '');
+          var binary = window.atob(b64);
+          var bytes = new Uint8Array(binary.length);
+          for (var i = 0; i < binary.length; i += 1) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          var blob = new Blob([bytes], { type: 'application/zip' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = String(res.data.filename || 'resumes.zip');
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          var pdfNote = (typeof res.data.pdf_included_count === 'number')
+            ? ('，其中PDF ' + String(res.data.pdf_included_count) + ' 份')
+            : '';
+          API.showMessage(msg,
+            '下载已触发：共打包 ' + String(res.data.included_count || 0) + ' 名学生'
+            + pdfNote + '（含推荐汇总表 CSV）。', false);
+        });
+      }
+
+      var importRows = [];
+      var ALLOWED_GRADES = ['大一', '大二', '大三', '大四', '研究生'];
+      var ACCOUNT_RE = /^[A-Za-z0-9._@-]{3,64}$/;
+      var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+      function csvCell(v) {
+        var s = String(v === undefined || v === null ? '' : v);
+        if (s && '=+-@\t\r'.indexOf(s.charAt(0)) >= 0) { s = "'" + s; }
+        if (/[",\r\n]/.test(s)) { s = '"' + s.replace(/"/g, '""') + '"'; }
+        return s;
+      }
+
+      function randomPassword() {
+        var letters = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+        var digits = '23456789';
+        var all = letters + digits;
+        var out = letters.charAt(Math.floor(Math.random() * letters.length))
+          + digits.charAt(Math.floor(Math.random() * digits.length));
+        for (var i = 0; i < 8; i += 1) {
+          out += all.charAt(Math.floor(Math.random() * all.length));
+        }
+        return out;
+      }
+
+      function splitLine(line) {
+        if (line.indexOf('\t') >= 0) {
+          return line.split('\t').map(function (c) { return c.trim(); });
+        }
+        var cols = [], cur = '', inQ = false;
+        for (var i = 0; i < line.length; i += 1) {
+          var ch = line.charAt(i);
+          if (ch === '"') {
+            if (inQ && line.charAt(i + 1) === '"') { cur += '"'; i += 1; }
+            else { inQ = !inQ; }
+          } else if (ch === ',' && !inQ) {
+            cols.push(cur.trim()); cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur.trim());
+        return cols;
+      }
+
+      function triggerCsvDownload(filename, lines) {
+        var content = '\ufeff' + lines.join('\r\n');
+        var blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function renderImportPreview() {
+        var ul = document.getElementById('import-preview-list');
+        clearList(ul);
+        importRows.forEach(function (row) {
+          var li = document.createElement('li');
+          var badge = document.createElement('span');
+          badge.className = 'gap-pill ' + (row.status === 'ok' || row.status === 'ready' ? 'gap-pill-ok' : 'gap-pill-warn');
+          badge.textContent = row.statusLabel;
+          li.appendChild(badge);
+          li.appendChild(document.createTextNode(' '
+            + (row.account || '(空账号)') + ' · ' + (row.display_name || '(空姓名)')
+            + (row.grade ? ' · ' + row.grade : '')
+            + (row.email ? ' · ' + row.email : '')
+            + (row.reason ? ' — ' + row.reason : '')));
+          ul.appendChild(li);
+        });
+      }
+
+      function parseImportText() {
+        var raw = String(document.getElementById('import-paste').value || '');
+        var defaultPwd = String(document.getElementById('import-default-pwd').value || '').trim();
+        var msg = document.getElementById('import-msg');
+        if (defaultPwd && (defaultPwd.length < 8 || !/[A-Za-z]/.test(defaultPwd) || !/\d/.test(defaultPwd))) {
+          API.showMessage(msg, '缺省初始密码须至少 8 位且同时包含字母与数字', true);
+          return;
+        }
+        var lines = raw.replace(/^\ufeff/, '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+        importRows = [];
+        var seen = {};
+        lines.forEach(function (line, idx) {
+          var cols = splitLine(line);
+          if (idx === 0 && /^(account|账号|学号)/i.test(cols[0] || '')) { return; }
+          var account = String(cols[0] || '').trim().toLowerCase();
+          var displayName = String(cols[1] || '').trim();
+          var email = String(cols[2] || '').trim();
+          var grade = String(cols[3] || '').trim();
+          var password = String(cols[4] || '').trim() || defaultPwd || randomPassword();
+          var reason = '';
+          if (!ACCOUNT_RE.test(account)) { reason = '账号格式不合法'; }
+          else if (seen[account]) { reason = '表格内重复账号'; }
+          else if (!displayName || displayName.length > 32) { reason = '姓名长度须为 1-32'; }
+          else if (email && !EMAIL_RE.test(email)) { reason = '邮箱格式不合法'; }
+          else if (grade && ALLOWED_GRADES.indexOf(grade) < 0) { reason = '年级仅支持 大一/大二/大三/大四/研究生'; }
+          else if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) { reason = '初始密码不合规'; }
+          seen[account] = true;
+          importRows.push({
+            account: account, display_name: displayName, email: email, grade: grade,
+            password: password, status: reason ? 'invalid' : 'ready',
+            statusLabel: reason ? '格式错误' : '待导入', reason: reason
+          });
+        });
+        renderImportPreview();
+        var readyCount = importRows.filter(function (r) { return r.status === 'ready'; }).length;
+        document.getElementById('import-start-btn').disabled = readyCount === 0;
+        document.getElementById('import-export-btn').disabled = importRows.length === 0;
+        API.showMessage(msg, '共解析 ' + String(importRows.length) + ' 行，其中可导入 ' + String(readyCount) + ' 行。', false);
+      }
+
+      async function runBatchImport() {
+        var btn = document.getElementById('import-start-btn');
+        var msg = document.getElementById('import-msg');
+        var targets = importRows.filter(function (r) { return r.status === 'ready'; });
+        if (!targets.length) { API.showMessage(msg, '没有可导入的行', true); return; }
+        window.CareerUI.setLoading(btn, true);
+        var okCount = 0, skipCount = 0, failCount = 0;
+        for (var i = 0; i < targets.length; i += 1) {
+          var row = targets[i];
+          var payload = {
+            account: row.account, password: row.password,
+            display_name: row.display_name, role: 'student'
+          };
+          if (row.email) { payload.email = row.email; }
+          if (row.grade) { payload.grade = row.grade; }
+          var res = await API.post('/api/v1/auth/register', payload, { auth: false });
+          if (res.ok) {
+            row.status = 'ok'; row.statusLabel = '创建成功'; row.reason = ''; okCount += 1;
+          } else if (res.status === 409) {
+            row.status = 'skip'; row.statusLabel = '已存在跳过'; row.reason = res.message || '账号已注册'; skipCount += 1;
+          } else {
+            row.status = 'fail'; row.statusLabel = '失败'; row.reason = res.message || res.code || '请求失败'; failCount += 1;
+          }
+          renderImportPreview();
+        }
+        window.CareerUI.setLoading(btn, false);
+        btn.disabled = true;
+        document.getElementById('import-export-btn').disabled = false;
+        API.showMessage(msg,
+          '导入完成：成功 ' + String(okCount) + ' 条，已存在跳过 ' + String(skipCount) + ' 条，失败 ' + String(failCount)
+          + ' 条。请及时点击「导出结果 CSV」分发初始密码。', false);
+      }
+
+      function exportImportResult() {
+        var lines = [['账号', '姓名', '邮箱', '年级', '初始密码(仅新建有效)', '状态', '备注'].map(csvCell).join(',')];
+        importRows.forEach(function (r) {
+          lines.push([
+            r.account, r.display_name, r.email, r.grade,
+            r.status === 'ok' ? r.password : '', r.statusLabel, r.reason
+          ].map(csvCell).join(','));
+        });
+        triggerCsvDownload('学生批量导入结果.csv', lines);
+      }
+
+      function renderGapBrief() {
+        var msg = document.getElementById('board-download-msg');
+        var data = window.__lastBoardData;
+        var card = document.getElementById('brief-card');
+        if (!data || !Array.isArray(data.items) || !data.items.length) {
+          API.showMessage(msg, '请先选择岗位并点击「查询推荐」，再生成能力缺口简报。', true);
+          return;
+        }
+        var items = data.items;
+        var total = items.length;
+        var scoreSum = 0;
+        var authCount = 0;
+        var missingCounts = {};
+        items.forEach(function (it) {
+          scoreSum += Number(it.match_score || 0);
+          if (it.export_authorized) { authCount += 1; }
+          (it.missing_skills || []).forEach(function (sk) {
+            var k = String(sk || '').trim();
+            if (!k) { return; }
+            missingCounts[k] = (missingCounts[k] || 0) + 1;
+          });
+        });
+        var avgScore = (scoreSum / total).toFixed(1);
+        var select = document.getElementById('board-job');
+        var jobLabel = (select && select.selectedOptions && select.selectedOptions[0])
+          ? select.selectedOptions[0].textContent : (lastJobId || '当前岗位');
+
+        setText('brief-summary',
+          '岗位：' + jobLabel
+          + ' ｜ 统计候选人：' + String(total) + ' 名'
+          + ' ｜ 平均匹配度：' + String(avgScore)
+          + ' ｜ 已开启导出授权：' + String(authCount) + ' 名');
+
+        var ranked = Object.keys(missingCounts)
+          .map(function (k) { return { skill: k, count: missingCounts[k] }; })
+          .sort(function (a, b) { return b.count - a.count; })
+          .slice(0, 6);
+
+        var bars = document.getElementById('brief-missing-bars');
+        bars.textContent = '';
+        if (!ranked.length) {
+          var none = document.createElement('p');
+          none.className = 'muted';
+          none.textContent = '当前候选人均已覆盖岗位要求的全部技能。';
+          bars.appendChild(none);
+        } else {
+          ranked.forEach(function (r) {
+            var pct = Math.round((r.count / total) * 100);
+            var row = document.createElement('div');
+            row.style.margin = '6px 0';
+            var label = document.createElement('div');
+            label.style.cssText = 'display:flex;justify-content:space-between;font-size:13px';
+            var nameSpan = document.createElement('span');
+            nameSpan.textContent = r.skill;
+            var valSpan = document.createElement('span');
+            valSpan.textContent = String(r.count) + '/' + String(total) + ' 人待补（' + String(pct) + '%）';
+            label.appendChild(nameSpan);
+            label.appendChild(valSpan);
+            row.appendChild(label);
+
+            var track = document.createElement('div');
+            track.style.cssText = 'height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:2px';
+            var fill = document.createElement('div');
+            fill.style.cssText = 'height:100%;background:#2563eb;border-radius:999px';
+            fill.style.width = Math.max(4, pct) + '%';
+            track.appendChild(fill);
+            row.appendChild(track);
+            bars.appendChild(row);
+          });
+        }
+
+        var advice = ranked.length
+          ? '教改与实训建议：建议优先围绕「' + ranked.slice(0, 3).map(function (x) { return x.skill; }).join('、')
+            + '」安排 1~2 次专题实验或企业沙龙，并在结课前引导学生完成技能快测与模拟面试复盘。'
+          : '教改与实训建议：整体技能覆盖度良好，可进一步加强真实项目指标表达与二面追问演练。';
+        setText('brief-advice', advice);
+        card.removeAttribute('hidden');
+        API.showMessage(msg, '规则生成 / 需人工核对：已生成一页纸专业能力缺口简报。', false);
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
         Auth.me().then(function (res) {
@@ -258,6 +605,7 @@
           addRow(ul, '显示名称', user.display_name);
           addRow(ul, '账号', user.account);
           addRow(ul, '角色', res.data.role);
+          addRow(ul, '年级', user.grade);
           addRow(ul, '邮箱', user.email);
           if (res.data.role === 'teacher') {
             var board = document.getElementById('teacher-board');
@@ -265,6 +613,32 @@
             loadJobs();
             document.getElementById('board-query').addEventListener('click', query);
             document.getElementById('board-preview').addEventListener('click', preview);
+            document.getElementById('board-download').addEventListener('click', downloadSelected);
+            document.getElementById('board-brief-btn').addEventListener('click', renderGapBrief);
+            document.getElementById('board-brief-print').addEventListener('click', function () { window.print(); });
+
+            var imp = document.getElementById('teacher-import');
+            imp.removeAttribute('hidden');
+            document.getElementById('import-template-btn').addEventListener('click', function () {
+              triggerCsvDownload('学生导入模板.csv', [
+                '账号,姓名,邮箱,年级,初始密码',
+                '20240101,张三,zhangsan@example.com,大三,Stu2026pass',
+                '20240102,李四,lisi@example.com,大一,'
+              ]);
+            });
+            document.getElementById('import-file').addEventListener('change', function (ev) {
+              var file = ev.target.files && ev.target.files[0];
+              if (!file) { return; }
+              var reader = new FileReader();
+              reader.onload = function () {
+                document.getElementById('import-paste').value = String(reader.result || '');
+                parseImportText();
+              };
+              reader.readAsText(file, 'utf-8');
+            });
+            document.getElementById('import-preview-btn').addEventListener('click', parseImportText);
+            document.getElementById('import-start-btn').addEventListener('click', runBatchImport);
+            document.getElementById('import-export-btn').addEventListener('click', exportImportResult);
           }
         });
       });

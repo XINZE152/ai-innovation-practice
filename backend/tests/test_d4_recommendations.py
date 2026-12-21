@@ -214,16 +214,20 @@ class D4RecommendationTests(TempDataMixin, unittest.TestCase):
         self.assertEqual(event["count"], 1)
         self.assertGreater(event["created_at"], 0)
 
-        # zip 内容：manifest.json + 定制简历 HTML
+        # zip 内容：manifest.json + 推荐汇总表.csv + 定制简历 HTML（及可选 PDF）
         raw = base64.b64decode(data["content_base64"])
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             names = archive.namelist()
             self.assertIn("manifest.json", names)
+            self.assertIn("推荐汇总表.csv", names)
             self.assertIn(f"resume_{uid}.html", names)
             manifest = json.loads(archive.read("manifest.json"))
             self.assertEqual(manifest["count"], 1)
             self.assertEqual(manifest["included_student_ids"], [uid])
             self.assertIn("size: A4", archive.read(f"resume_{uid}.html").decode("utf-8"))
+            csv_text = archive.read("推荐汇总表.csv").decode("utf-8-sig")
+            self.assertIn("姓名,用户ID,匹配度", csv_text)
+            self.assertIn(uid, csv_text)
 
         # 留痕事件持久化（模拟进程重启）
         # D6-01：register 也会写事件，因此按 event_type 过滤出下载留痕再断言

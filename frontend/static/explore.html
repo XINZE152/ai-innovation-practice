@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>去向探索 - 职业发展助手</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+    .filter-btn { padding: 6px 14px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; cursor: pointer; font-size: 14px; }
+    .filter-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .dest-bar-wrap { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 6px 0 10px; }
+    .dest-bar { height: 100%; background: #2563eb; border-radius: 999px; }
+    .dest-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (max-width: 720px) { .dest-grid { grid-template-columns: 1fr; } }
+    .bm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 900px) { .bm-grid { grid-template-columns: 1fr; } }
+    .step-row { border-left: 3px solid #2563eb; padding: 4px 10px; margin: 6px 0; background: #f8fafc; border-radius: 4px; font-size: 14px; }
+    .cta-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="/">职业发展助手</a>
+      <nav class="site-nav" id="site-nav"></nav>
+      <div id="nav-user"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="status-head">
+      <h1 class="page-title" style="margin:0">毕业去向地图与标杆路径</h1>
+      <span class="status-badge">内置示例 / 非实时统计</span>
+    </div>
+    <p class="page-sub">还没到找工作阶段、暂时没有项目经历？按年级看看专业常见去向与学长学姐的成长节点。</p>
+    <p class="notice" id="explore-notice" style="border:1px solid #dce2ea;border-radius:6px;padding:8px 10px;background:#fff">
+      内置示例数据 / 非实时就业统计，仅供参考，不构成真实录取或薪资承诺。
+    </p>
+
+    <div class="filter-bar" id="grade-filters">
+      <button type="button" class="filter-btn active" data-grade="全部">全部去向</button>
+      <button type="button" class="filter-btn" data-grade="大一">大一启蒙</button>
+      <button type="button" class="filter-btn" data-grade="大二">大二进阶</button>
+      <button type="button" class="filter-btn" data-grade="大三">大三冲刺</button>
+      <button type="button" class="filter-btn" data-grade="大四">大四求职</button>
+    </div>
+
+    <div class="msg" id="explore-msg"></div>
+
+    <section class="card" style="margin-bottom:16px">
+      <h2>去向分布与入门路线</h2>
+      <div class="dest-grid" id="dest-list"></div>
+    </section>
+
+    <section class="card">
+      <h2>标杆学长路径卡片（大一 → 大四）</h2>
+      <div class="bm-grid" id="bm-list"></div>
+      <div class="cta-row">
+        <a class="ghost" href="/profile.html">去做技能自评</a>
+        <a class="ghost" href="/skills.html">用示例 JD 看技能差距</a>
+        <a class="primary" href="/resume.html">生成我的第一份简历</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script src="/static/js/ui.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var Auth = window.CareerAuth;
+      var API = window.CareerAPI;
+      var seedData = { notice: '', destinations: [], benchmarks: [] };
+      var activeGrade = '全部';
+
+      function addPills(box, items) {
+        (items || []).forEach(function (label) {
+          var span = document.createElement('span');
+          span.className = 'gap-pill gap-pill-ok';
+          span.textContent = String(label);
+          box.appendChild(span);
+        });
+      }
+
+      function renderDestinations() {
+        var box = document.getElementById('dest-list');
+        box.textContent = '';
+        var list = (seedData.destinations || []).filter(function (d) {
+          if (activeGrade === '全部') { return true; }
+          return (d.fit_grades || []).indexOf(activeGrade) >= 0;
+        });
+        if (!list.length) {
+          var empty = document.createElement('p');
+          empty.className = 'muted';
+          empty.textContent = '当前筛选下暂无示例去向。';
+          box.appendChild(empty);
+          return;
+        }
+        list.forEach(function (d) {
+          var card = document.createElement('article');
+          card.style.cssText = 'border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fff';
+
+          var head = document.createElement('div');
+          head.style.cssText = 'display:flex;justify-content:space-between;align-items:baseline;gap:8px';
+          var title = document.createElement('strong');
+          title.textContent = String(d.title || '');
+          var pct = document.createElement('span');
+          pct.style.cssText = 'color:#2563eb;font-weight:700';
+          pct.textContent = '示例占比 ' + String(d.share_pct || 0) + '%';
+          head.appendChild(title);
+          head.appendChild(pct);
+          card.appendChild(head);
+
+          var wrap = document.createElement('div');
+          wrap.className = 'dest-bar-wrap';
+          var bar = document.createElement('div');
+          bar.className = 'dest-bar';
+          bar.style.width = Math.max(4, Math.min(100, Number(d.share_pct || 0))) + '%';
+          wrap.appendChild(bar);
+          card.appendChild(wrap);
+
+          var courseP = document.createElement('p');
+          courseP.className = 'muted';
+          courseP.style.margin = '4px 0';
+          courseP.textContent = '核心课程：' + (d.core_courses || []).join('、');
+          card.appendChild(courseP);
+
+          var skillBox = document.createElement('div');
+          skillBox.style.margin = '6px 0';
+          addPills(skillBox, d.key_skills);
+          card.appendChild(skillBox);
+
+          var projP = document.createElement('p');
+          projP.style.cssText = 'font-size:14px;margin:6px 0';
+          projP.textContent = '入门小项目：' + String(d.starter_project || '');
+          card.appendChild(projP);
+
+          var timeP = document.createElement('p');
+          timeP.className = 'muted';
+          timeP.style.cssText = 'font-size:13px;margin:4px 0 0';
+          timeP.textContent = '建议节奏：' + String(d.timeline || '');
+          card.appendChild(timeP);
+
+          box.appendChild(card);
+        });
+      }
+
+      function renderBenchmarks() {
+        var box = document.getElementById('bm-list');
+        box.textContent = '';
+        (seedData.benchmarks || []).forEach(function (bm) {
+          var card = document.createElement('article');
+          card.style.cssText = 'border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fff';
+
+          var title = document.createElement('strong');
+          title.textContent = String(bm.title || '');
+          card.appendChild(title);
+
+          var out = document.createElement('p');
+          out.className = 'muted';
+          out.style.cssText = 'font-size:13px;margin:4px 0 8px';
+          out.textContent = String(bm.outcome || '');
+          card.appendChild(out);
+
+          (bm.steps || []).forEach(function (step) {
+            var row = document.createElement('div');
+            row.className = 'step-row';
+            var st = document.createElement('strong');
+            st.textContent = String(step.stage || '') + '：';
+            row.appendChild(st);
+            row.appendChild(document.createTextNode(String(step.action || '')));
+            card.appendChild(row);
+          });
+          box.appendChild(card);
+        });
+      }
+
+      function bindFilters() {
+        var btns = document.querySelectorAll('#grade-filters .filter-btn');
+        for (var i = 0; i < btns.length; i += 1) {
+          btns[i].addEventListener('click', function () {
+            activeGrade = this.getAttribute('data-grade') || '全部';
+            for (var j = 0; j < btns.length; j += 1) {
+              btns[j].classList.toggle('active', btns[j] === this);
+            }
+            renderDestinations();
+          });
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        Auth.initNav(false);
+        bindFilters();
+        var msg = document.getElementById('explore-msg');
+        fetch('/static/data/explore_seed.json', { cache: 'no-store' })
+          .then(function (resp) {
+            if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
+            return resp.json();
+          })
+          .then(function (data) {
+            seedData = data || seedData;
+            if (seedData.notice) {
+              document.getElementById('explore-notice').textContent = String(seedData.notice);
+            }
+            renderDestinations();
+            renderBenchmarks();
+          })
+          .catch(function () {
+            API.showMessage(msg, '示例去向数据加载失败，请刷新页面重试。', true);
+          });
+      });
+    })();
+  </script>
+</body>
+</html>

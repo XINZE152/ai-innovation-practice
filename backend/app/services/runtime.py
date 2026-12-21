@@ -45,20 +45,21 @@ def build_runtime(settings: Settings) -> Runtime:
     events = UsageEventStore(settings.usage_events_file)
     auth = AuthService(settings, events=events)
     jobs = JobService(settings)
+    skills = SkillAnalyzer(settings, job_service=jobs)
     profile = ProfileService(settings)
     resumes = ResumeService(settings, events=events)
     recommendations = RecommendationService(
-        settings, auth, jobs, profile, resumes, events=events
+        settings, auth, jobs, profile, resumes, events=events, skills=skills
     )
     usage_export = UsageExportService(settings, events)
     return Runtime(
         settings=settings,
         auth=auth,
         jobs=jobs,
-        skills=SkillAnalyzer(settings, job_service=jobs),
+        skills=skills,
         profile=profile,
         resumes=resumes,
-        interviews=InterviewService(settings, events=events),
+        interviews=InterviewService(settings, events=events, resumes=resumes),
         recommendations=recommendations,
         usage_export=usage_export,
     )

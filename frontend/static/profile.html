@@ -50,6 +50,30 @@
         <ul class="list" id="skill-list"></ul>
       </section>
     </div>
+
+    <section class="card" id="quiz-card" style="margin-top:16px">
+      <div class="status-head">
+        <h2>3 分钟技能快测（置信度校验）</h2>
+        <span class="status-badge">轻量自测 / 辅助自评</span>
+      </div>
+      <p class="muted">选一项技能回答 3 道客观题，自动给出建议等级与置信度标签，点击即可回填至上方自评草稿（备注标记为快测校验）。</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <select id="quiz-skill" aria-label="选择快测技能">
+          <option value="Python">Python</option>
+          <option value="FastAPI">FastAPI</option>
+          <option value="SQL">SQL</option>
+          <option value="Git">Git</option>
+          <option value="Linux">Linux</option>
+        </select>
+        <button class="ghost" type="button" id="quiz-load-btn">载入题目</button>
+      </div>
+      <div id="quiz-questions"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="primary" type="button" id="quiz-submit-btn">提交快测并评定置信度</button>
+        <button class="ghost" type="button" id="quiz-apply-btn" disabled>回填到自评草稿</button>
+      </div>
+      <div class="msg" id="quiz-msg"></div>
+    </section>
   </main>
 
   <script src="/static/js/api.js"></script>
@@ -121,16 +145,119 @@
             li.appendChild(span);
             var lv = document.createElement('span');
             lv.className = 'muted';
-            lv.textContent = ' Lv.' + String(item.level) + ' ｜ ' + String(item.source || '');
+            lv.textContent = ' Lv.' + String(item.level) + ' ｜ ' + String(item.source || '')
+              + (item.note ? ' ｜ ' + String(item.note) : '');
             li.appendChild(lv);
             ul.appendChild(li);
           });
         });
       }
 
+      var QUIZ_BANK = {
+        Python: [
+          { q: '以下哪种数据结构是不可变的？', opts: ['list', 'dict', 'tuple', 'set'], ans: 2 },
+          { q: '使用 with open(...) 读写文件的主要好处是？', opts: ['更快排序', '自动关闭文件句柄', '跳过异常处理', '自动转成 JSON'], ans: 1 },
+          { q: '列表推导式 [x*x for x in range(3)] 的结果是？', opts: ['[1, 4, 9]', '[0, 1, 4]', '[0, 1, 2]', '(0, 1, 4)'], ans: 1 }
+        ],
+        FastAPI: [
+          { q: 'FastAPI 默认使用哪个库做请求参数校验？', opts: ['Pydantic', 'NumPy', 'Jinja2', 'Pillow'], ans: 0 },
+          { q: '路由函数中用于声明统一权限校验的机制是？', opts: ['global', 'Depends', 'lambda', 'yield'], ans: 1 },
+          { q: '创建资源的 REST 接口通常返回哪个 HTTP 状态码？', opts: ['200', '201', '302', '404'], ans: 1 }
+        ],
+        SQL: [
+          { q: '对分组结果进行条件过滤应使用哪个关键字？', opts: ['WHERE', 'GROUP BY', 'HAVING', 'ORDER BY'], ans: 2 },
+          { q: '防止 SQL 注入最推荐的做法是？', opts: ['前端禁用空格', '参数化查询', '转小写', '加 LIMIT'], ans: 1 },
+          { q: '保留左表全部记录的关联方式是？', opts: ['INNER JOIN', 'LEFT JOIN', 'CROSS JOIN', 'UNION'], ans: 1 }
+        ],
+        Git: [
+          { q: '将工作区改动暂存到暂存区的命令是？', opts: ['git commit', 'git add', 'git push', 'git init'], ans: 1 },
+          { q: '查看当前分支状态及未暂存文件应使用？', opts: ['git status', 'git remote', 'git tag', 'git clone'], ans: 0 },
+          { q: '通常应写入 .gitignore 的文件是？', opts: ['README.md', '核心源码', '.env 密钥文件', '单元测试'], ans: 2 }
+        ],
+        Linux: [
+          { q: '查看当前所在目录绝对路径的命令是？', opts: ['ls', 'pwd', 'cd', 'cat'], ans: 1 },
+          { q: '将文件权限设为仅所有者可读写（600）的命令是？', opts: ['chmod 600 file', 'chown 600 file', 'mkdir 600 file', 'cp 600 file'], ans: 0 },
+          { q: '实时查看日志文件尾部新增内容的命令是？', opts: ['head -n 10', 'tail -f', 'rm -rf', 'du -sh'], ans: 1 }
+        ]
+      };
+      var lastQuizResult = null;
+
+      function renderQuiz() {
+        var skill = document.getElementById('quiz-skill').value;
+        var box = document.getElementById('quiz-questions');
+        box.textContent = '';
+        lastQuizResult = null;
+        document.getElementById('quiz-apply-btn').disabled = true;
+        API.showMessage(document.getElementById('quiz-msg'), '', false);
+        var qs = QUIZ_BANK[skill] || [];
+        qs.forEach(function (item, idx) {
+          var wrap = document.createElement('div');
+          wrap.style.cssText = 'border-left:3px solid #2563eb;padding:8px 10px;margin:8px 0;background:#f8fafc;border-radius:4px';
+          var title = document.createElement('p');
+          title.style.cssText = 'margin:0 0 6px;font-weight:600';
+          title.textContent = String(idx + 1) + '. ' + item.q;
+          wrap.appendChild(title);
+          item.opts.forEach(function (opt, oIdx) {
+            var label = document.createElement('label');
+            label.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin-right:14px;font-weight:400';
+            var radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'quiz_q_' + String(idx);
+            radio.value = String(oIdx);
+            radio.style.width = 'auto';
+            label.appendChild(radio);
+            label.appendChild(document.createTextNode(opt));
+            wrap.appendChild(label);
+          });
+          box.appendChild(wrap);
+        });
+      }
+
+      function submitQuiz() {
+        var skill = document.getElementById('quiz-skill').value;
+        var qs = QUIZ_BANK[skill] || [];
+        var msg = document.getElementById('quiz-msg');
+        var correct = 0;
+        for (var i = 0; i < qs.length; i += 1) {
+          var checked = document.querySelector('input[name="quiz_q_' + String(i) + '"]:checked');
+          if (!checked) {
+            API.showMessage(msg, '请先完成全部 ' + String(qs.length) + ' 道题再提交。', true);
+            return;
+          }
+          if (parseInt(checked.value, 10) === qs[i].ans) { correct += 1; }
+        }
+        var level = correct === 3 ? 3 : (correct === 2 ? 2 : (correct === 1 ? 1 : 0));
+        var conf = correct === 3 ? '高置信' : (correct === 2 ? '中置信' : '建议复核');
+        var note = '快测校验 ' + String(correct) + '/' + String(qs.length) + '（' + conf + '）';
+        lastQuizResult = { skill_name: skill, level: level, source: 'self_assessment', note: note };
+        document.getElementById('quiz-apply-btn').disabled = false;
+        API.showMessage(msg, skill + ' 快测结果：答对 ' + String(correct) + '/' + String(qs.length)
+          + '，建议等级 Lv.' + String(level) + '（' + conf + '）。点击「回填到自评草稿」后记得点击「保存自评」。', false);
+      }
+
+      function applyQuizToDraft() {
+        if (!lastQuizResult) { return; }
+        var idx = -1;
+        for (var i = 0; i < draft.length; i += 1) {
+          if (draft[i].skill_name.toLowerCase() === lastQuizResult.skill_name.toLowerCase()) {
+            idx = i; break;
+          }
+        }
+        if (idx >= 0) { draft[idx] = Object.assign({}, lastQuizResult); }
+        else { draft.push(Object.assign({}, lastQuizResult)); }
+        renderDraft();
+        API.showMessage(document.getElementById('msg'),
+          '已从快测回填：' + lastQuizResult.skill_name + ' (Lv.' + String(lastQuizResult.level) + ')，' + lastQuizResult.note, false);
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
         loadProfile();
+        renderQuiz();
+        document.getElementById('quiz-load-btn').addEventListener('click', renderQuiz);
+        document.getElementById('quiz-skill').addEventListener('change', renderQuiz);
+        document.getElementById('quiz-submit-btn').addEventListener('click', submitQuiz);
+        document.getElementById('quiz-apply-btn').addEventListener('click', applyQuizToDraft);
       });
       document.getElementById('refresh-btn').addEventListener('click', loadProfile);
       document.getElementById('add-btn').addEventListener('click', function () {

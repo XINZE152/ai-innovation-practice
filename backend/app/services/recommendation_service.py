@@ -23,6 +23,8 @@
 from __future__ import annotations
 
 import base64
+import csv
+import hashlib
 import io
 import json
 import logging
@@ -175,21 +177,42 @@ def periods_overlap(job_period: Any, student_period: Any) -> Optional[bool]:
 
 
 # ---------------------------------------------------------------------------
+# CSV 防公式注入与安全转义（PROJECT_RULES.md 7.8）
+# ---------------------------------------------------------------------------
+
+def _csv_cell(value: Any) -> str:
+    text = str(value if value is not None else "")
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
+# ---------------------------------------------------------------------------
 # 匹配算法（规则算法，可复核）
 # ---------------------------------------------------------------------------
 
-def _required_skills(jd_text: str) -> List[str]:
-    result = MockProvider().analyze(jd_text)
+def _extract_skill_names(tags: List[Any]) -> List[str]:
     names: List[str] = []
     seen = set()
-    for tag in result.tags:
-        key = tag.name.strip().lower()
+    for tag in tags:
+        raw_name = (
+            tag.get("name", "")
+            if isinstance(tag, dict)
+            else getattr(tag, "name", "")
+        )
+        cleaned = str(raw_name or "").strip()
+        key = cleaned.lower()
         if key and key not in seen:
             seen.add(key)
-            names.append(tag.name.strip())
+            names.append(cleaned)
         if len(names) >= MAX_REQUIRED_SKILLS:
             break
     return names
+
+
+def _required_skills(jd_text: str) -> List[str]:
+    result = MockProvider().analyze(jd_text)
+    return _extract_skill_names(result.tags)
 
 
 def _score(required: List[str], profile: Dict[str, Any]) -> Dict[str, Any]:
@@ -360,13 +383,17 @@ class RecommendationService:
         profile: Any,
         resumes: Any,
         events: Any = None,
+        skills: Any = None,
     ) -> None:
         self._settings = settings
-        # 只持有四个只读依赖，不持有整个 Runtime，避免循环引用与权限面扩大
+        # 只持有只读依赖，不持有整个 Runtime，避免循环引用与权限面扩大
         self._auth = auth
         self._jobs = jobs
         self._profile = profile
         self._resumes = resumes
+        # FIX-REC-01：注入 SkillAnalyzer，按 (job_id, jd_hash) 缓存技能抽取结果
+        self._skills = skills
+        self._skills_cache: Dict[str, Tuple[str, List[str], str]] = {}
         # D6-01：由 build_runtime() 注入**共享实例**；单独构造时按需自建（测试兼容）
         self._events = events or UsageEventStore(settings.usage_events_file)
 
@@ -393,13 +420,39 @@ class RecommendationService:
             raise ApiError(ErrorCode.JOB_NOT_FOUND, "岗位不存在", 404)
         return job
 
+    def _job_skills(self, job: Any) -> Tuple[List[str], str]:
+        """FIX-REC-01：优先复用注入的 SkillAnalyzer（带 JD 哈希缓存），异常自动降级 Mock。"""
+        jd_text = str(getattr(job, "jd_text", "") or "")
+        jd_hash = hashlib.sha256(jd_text.encode("utf-8")).hexdigest()
+        job_id = str(getattr(job, "job_id", "") or "")
+        if job_id:
+            cached = self._skills_cache.get(job_id)
+            if cached and cached[0] == jd_hash:
+                return list(cached[1]), cached[2]
+        names: List[str] = []
+        provider = "mock"
+        if self._skills is not None and hasattr(self._skills, "_run_provider"):
+            try:
+                result = self._skills._run_provider(jd_text)
+                names = _extract_skill_names(result.tags)
+                provider = str(result.provider or "mock")
+            except Exception:
+                logger.info("recommend.skills_fallback reason=analyzer_error")
+        if not names:
+            mock_res = MockProvider().analyze(jd_text)
+            names = _extract_skill_names(mock_res.tags)
+            provider = "mock"
+        if job_id:
+            self._skills_cache[job_id] = (jd_hash, list(names), provider)
+        return names, provider
+
     # --- 1. 推荐查询 ---
 
     def query(self, raw: Any, principal: Principal) -> Dict[str, Any]:
         self._assert_allowed(principal, "推荐查询")
         params = _validate_query(raw)
         job = self._job_or_404(params["job_id"])
-        required = _required_skills(str(getattr(job, "jd_text", "")))
+        required, skill_provider = self._job_skills(job)
 
         profiles = self._profile.all_profiles()
         allowed_ids = params["student_ids"]
@@ -455,7 +508,7 @@ class RecommendationService:
             "algorithm": {
                 "name": ALGORITHM_NAME,
                 "formula": ALGORITHM_FORMULA,
-                "provider": "mock",
+                "provider": skill_provider,
                 "period_filter_applied": params["require_period_match"],
                 "q8_pending": True,
             },
@@ -468,7 +521,7 @@ class RecommendationService:
         student = self._auth.get_public(student_id)
         if student is None or student.get("role") != "student":
             raise ApiError(ErrorCode.JOB_NOT_FOUND, "学生不存在", 404)
-        required = _required_skills(str(getattr(job, "jd_text", "")))
+        required, _ = self._job_skills(job)
         profile = self._profile.get_by_user_id(student_id)
         score = _score(required, profile)
         existing = self._resumes.latest_for_user(student_id)
@@ -510,7 +563,11 @@ class RecommendationService:
                 422,
             )
 
-        files: Dict[str, str] = {}
+        html_files: Dict[str, str] = {}
+        pdf_files: Dict[str, bytes] = {}
+        summary_rows: List[List[str]] = []
+        renderer = getattr(self._resumes, "_renderer", None)
+
         for uid in included:
             try:
                 built = self._custom(job_id, uid)
@@ -520,15 +577,52 @@ class RecommendationService:
                             uid[:12], exc.code.value)
                 excluded.append(uid)
                 continue
-            files[f"resume_{uid}.html"] = built["html"]
+            html_name = f"resume_{uid}.html"
+            html_files[html_name] = built["html"]
 
-        included = [uid for uid in included if f"resume_{uid}.html" in files]
+            pdf_included = False
+            if renderer is not None and hasattr(renderer, "render"):
+                try:
+                    pdf_bytes = renderer.render(built["html"])
+                    if isinstance(pdf_bytes, (bytes, bytearray)) and pdf_bytes:
+                        pdf_files[f"resume_{uid}.pdf"] = bytes(pdf_bytes)
+                        pdf_included = True
+                except Exception:
+                    logger.info("recommend.download_pdf_fallback id=%s", uid[:12])
+
+            student = self._auth.get_public(uid) or {}
+            profile = self._profile.get_by_user_id(uid) or {}
+            match = built.get("match", {})
+            matched_str = " / ".join(
+                f"{m['name']}(Lv.{m['level']})"
+                for m in match.get("matched_skills", [])
+                if isinstance(m, dict)
+            )
+            missing_str = " / ".join(str(s) for s in match.get("missing_skills", []))
+            summary_rows.append([
+                _csv_cell(student.get("display_name", "")),
+                _csv_cell(uid),
+                _csv_cell(match.get("match_score", 0)),
+                _csv_cell(matched_str),
+                _csv_cell(missing_str),
+                _csv_cell(profile.get("available_period") or ""),
+                _csv_cell("PDF+HTML" if pdf_included else "HTML"),
+            ])
+
+        included = [uid for uid in included if f"resume_{uid}.html" in html_files]
         if not included:
             raise ApiError(
                 ErrorCode.NO_AUTHORIZED_STUDENT,
                 "名单中无可用简历，请检查学生数据",
                 422,
             )
+
+        csv_buf = io.StringIO()
+        writer = csv.writer(csv_buf)
+        writer.writerow(["姓名", "用户ID", "匹配度", "已具备技能", "待补足技能", "可实习时间段", "打包格式"])
+        writer.writerows(summary_rows)
+        csv_name = "推荐汇总表.csv"
+        csv_bytes = ("\ufeff" + csv_buf.getvalue()).encode("utf-8")
 
         now = int(time.time())
         event = {
@@ -553,29 +647,41 @@ class RecommendationService:
             "included_student_ids": list(included),
             "excluded_student_ids": list(excluded),
             "count": len(included),
-            "content_type": "text/html",
+            "pdf_included_count": len(pdf_files),
+            "pdf_fallback_count": len(included) - len(pdf_files),
+            "content_type": "application/zip",
+            "formats_included": ["html", "csv"] + (["pdf"] if pdf_files else []),
             "algorithm_q8_pending": True,
-            "note": "定制简历 HTML（复用二/5 固定 A4 模板）；真实 PDF 见二/5 单份导出接口",
+            "note": "含定制简历 HTML（保留兼容）、真实 A4 PDF（引擎不可用时仅 HTML）及 UTF-8 BOM 推荐汇总表.csv",
         }
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-            for name, content in files.items():
+            archive.writestr(csv_name, csv_bytes)
+            for name, content in html_files.items():
                 archive.writestr(name, content)
+            for name, pdf_data in pdf_files.items():
+                archive.writestr(name, pdf_data)
         zip_bytes = buffer.getvalue()
         with self._events.lock:
             self._events.put(event)
         logger.info(
-            "recommend.download event=%s count=%d excluded=%d bytes=%d",
-            event["event_id"][:12], len(included), len(excluded), len(zip_bytes),
+            "recommend.download event=%s count=%d pdf=%d excluded=%d bytes=%d",
+            event["event_id"][:12], len(included), len(pdf_files), len(excluded), len(zip_bytes),
+        )
+        all_files = (
+            ["manifest.json", csv_name]
+            + list(html_files.keys())
+            + list(pdf_files.keys())
         )
         return {
             "filename": f"resumes_{job_id[:12]}_{time.strftime('%Y%m%d', time.localtime(now))}.zip",
             "content_base64": base64.b64encode(zip_bytes).decode("ascii"),
             "bytes": len(zip_bytes),
             "included_count": len(included),
+            "pdf_included_count": len(pdf_files),
             "excluded_student_ids": list(excluded),
             "included_student_ids": list(included),
-            "files": ["manifest.json"] + list(files.keys()),
+            "files": all_files,
             "usage_event": event,
         }

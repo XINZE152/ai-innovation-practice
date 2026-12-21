@@ -242,6 +242,48 @@ class R01AuthTests(TempDataMixin, unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["code"], SUCCESS_CODE)
 
+    # FEAT-AUTH-01：可选 grade 字段校验、持久化与旧记录向后兼容解码
+    def test_11_optional_grade_field_and_legacy_decode(self) -> None:
+        status, body = dispatch(
+            register_handler,
+            dict(VALID_USER, account="grade_stu_01", grade="大二"),
+            self.service,
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(body["data"]["user"]["grade"], "大二")
+
+        status_bad, body_bad = dispatch(
+            register_handler,
+            dict(VALID_USER, account="grade_stu_bad", grade="大五"),
+            self.service,
+        )
+        self.assertEqual(status_bad, 422)
+        self.assertEqual(body_bad["code"], ErrorCode.INVALID_PARAM.value)
+
+        status_none, body_none = dispatch(
+            register_handler,
+            dict(VALID_USER, account="grade_stu_none"),
+            self.service,
+        )
+        self.assertEqual(status_none, 201)
+        self.assertIsNone(body_none["data"]["user"]["grade"])
+
+        # 模拟旧版 JSON 记录（无 grade 键）
+        from app.services.auth_service import JsonUserStore
+
+        legacy = JsonUserStore._decode(
+            {
+                "user_id": "usr_legacy",
+                "account": "legacy01",
+                "display_name": "旧账号",
+                "role": "student",
+                "email": None,
+                "password_hash": "pbkdf2_sha256$1000$aa$bb",
+                "created_at": 1700000000,
+            }
+        )
+        self.assertIsNone(legacy.grade)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

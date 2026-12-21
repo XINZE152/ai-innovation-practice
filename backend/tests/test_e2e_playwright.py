@@ -340,21 +340,30 @@ class E2EPlaywrightTest(unittest.TestCase):
         )
         self.assertIn("页", page.inner_text("#pdf-result"))
 
-        # 8) 语音模拟面试：创建 → 逐题作答 → completed
+        # 8) 轻视频模拟面试（FEAT-ITV-02）：切换视频模式 → 创建 → 逐题作答 → completed → 复盘报告
         page.goto(f"{self.base_url}/interview.html")
         page.wait_for_selector("#nav-user .nav-name", timeout=20_000)
+        page.click("#mode-video")
+        page.wait_for_selector("#video-stage:not([hidden])", timeout=10_000)
+        self.assertIn("active", page.get_attribute("#mode-video", "class") or "")
+        self.assertIn("轻视频", page.inner_text("#interview-mode"))
         page.fill("#resume-id", resume_id)
         page.click("#start-btn")
         page.wait_for_function(
             "() => document.getElementById('interview-state').textContent.trim() !== '未开始'",
             timeout=30_000,
         )
+        self.assertIn("轻视频", page.inner_text("#interview-mode"))
         answers = self._answer_until_completed()
 
         self.assertIn("已完成", page.inner_text("#interview-state"))
         self.assertIn("面试已结束", page.inner_text("#next-question"))
         self.assertGreaterEqual(len(page.locator("#question-list li").all()), 6)
         self.assertGreaterEqual(len(page.locator("#answer-list li").all()), 6)
+        page.wait_for_selector("#report-card:not([hidden])", timeout=10_000)
+        self.assertEqual(len(page.locator("#report-kpis .kpi-box").all()), 4)
+        self.assertGreater(len(page.locator("#report-reviews .review-item").all()), 0)
+        self.assertIn("需人工核对", page.inner_text("#report-disclaimer"))
         shot_interview = self._shot(SHOT_INTERVIEW)
 
         # 9) Q5 三事件核对：**直接读临时目录下落盘的 usage_events.json**（不经过接口响应）
@@ -401,6 +410,8 @@ class E2EPlaywrightTest(unittest.TestCase):
             [sys.executable, str(VERIFY_SCRIPT), "--usage-events", str(self.usage_events_path)],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=60,
             cwd=str(ROOT),
         )

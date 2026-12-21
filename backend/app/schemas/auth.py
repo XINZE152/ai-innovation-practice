@@ -35,6 +35,9 @@ if _HAS_PYDANTIC:
             default="student", description="角色：student/teacher/alumnus"
         )
         email: Optional[str] = Field(default=None, description="可选邮箱")
+        grade: Optional[str] = Field(
+            default=None, max_length=16, description="可选年级：大一/大二/大三/大四/研究生"
+        )
 
     class LoginRequest(BaseModel):
         account: str = Field(..., min_length=3, max_length=64, description="登录账号")
@@ -49,6 +52,7 @@ else:
         display_name: str
         role: str = "student"
         email: Optional[str] = None
+        grade: Optional[str] = None
 
     @dataclass
     class LoginRequest:  # type: ignore[no-redef]

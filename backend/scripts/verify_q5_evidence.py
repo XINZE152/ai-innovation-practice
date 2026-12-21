@@ -213,6 +213,11 @@ def resolve_events_path(raw: str) -> Path:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    # Windows PowerShell 子进程默认可能使用 GBK，打印 ✓ 等符号前强制切到 UTF-8
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
     path = resolve_events_path(args.usage_events)
     try:

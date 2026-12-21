@@ -50,6 +50,9 @@ def _mask(value: str) -> str:
     return (value[:2] + "***") if value else ""
 
 
+ALLOWED_GRADES = ("大一", "大二", "大三", "大四", "研究生")
+
+
 @dataclass(frozen=True)
 class RegisterInput:
     account: str
@@ -57,6 +60,7 @@ class RegisterInput:
     display_name: str
     role: Role
     email: Optional[str]
+    grade: Optional[str] = None
 
 
 def validate_register_payload(raw: Any) -> RegisterInput:
@@ -102,12 +106,26 @@ def validate_register_payload(raw: Any) -> RegisterInput:
     else:
         raise ApiError(ErrorCode.INVALID_PARAM, "邮箱格式不合法", 422)
 
+    grade_raw = raw.get("grade")
+    if grade_raw is None or str(grade_raw).strip() == "":
+        grade = None
+    else:
+        grade_text = str(grade_raw).strip()
+        if grade_text not in ALLOWED_GRADES:
+            raise ApiError(
+                ErrorCode.INVALID_PARAM,
+                "年级不合法：仅支持 大一 / 大二 / 大三 / 大四 / 研究生",
+                422,
+            )
+        grade = grade_text
+
     return RegisterInput(
         account=account.lower(),
         password=password,
         display_name=display_name,
         role=role,
         email=email,
+        grade=grade,
     )
 
 
@@ -216,6 +234,7 @@ class UserRecord:
     email: Optional[str]
     password_hash: str
     created_at: int
+    grade: Optional[str] = None
 
     def public(self) -> Dict[str, Any]:
         """公开视图：绝不包含 password_hash、盐值或密钥（3.2）。"""
@@ -225,6 +244,7 @@ class UserRecord:
             "display_name": self.display_name,
             "role": self.role.value,
             "email": self.email,
+            "grade": self.grade,
             "created_at": self.created_at,
         }
 
@@ -256,6 +276,7 @@ class JsonUserStore:
             "display_name": record.display_name,
             "role": record.role.value,
             "email": record.email,
+            "grade": record.grade,
             "password_hash": record.password_hash,
             "created_at": record.created_at,
         }
@@ -271,6 +292,7 @@ class JsonUserStore:
                 email=raw.get("email"),
                 password_hash=str(raw["password_hash"]),
                 created_at=int(raw["created_at"]),
+                grade=raw.get("grade"),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise StorageCorruptedError("账号记录不合法，拒绝启动") from exc
@@ -351,6 +373,7 @@ class AuthService:
                     data.password, self._settings.pbkdf2_iterations
                 ),
                 created_at=int(time.time()),
+                grade=data.grade,
             )
             self._store.insert(record)
         logger.info(
