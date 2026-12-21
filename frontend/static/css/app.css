@@ -16,7 +16,19 @@
   --brand-soft: #e8f0ff;
   --brand-ink: #ffffff;
   --ok: #15803d;
+  --ok-soft: #e9f7ef;
+  --warn: #b45309;
+  --warn-soft: #fff7ed;
   --err: #c0392b;
+  --err-soft: #fdecec;
+
+  /* 兼容 resume.html 使用的语义变量（此前未定义导致局部样式回退为浏览器默认） */
+  --card: #ffffff;
+  --border: #e1e7f0;
+  --border-radius-lg: 12px;
+  --secondary: #e9eff8;
+  --foreground: #16202e;
+  --muted-foreground: #5b6675;
 
   /* 形状与层次 */
   --radius: 12px;
@@ -382,3 +394,99 @@ button.ghost .spinner, .empty-action .spinner {
 }
 .board-frame[hidden] { display: none; }
 .board-person { font-weight: 650; }
+
+/* ---------- Phase 1：学生一条龙引导条（Stepper） ---------- */
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
+}
+.step-item {
+  flex: 1 1 110px;
+  text-align: center;
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg-soft);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 7px 10px;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease);
+}
+.step-item:hover { color: var(--brand); border-color: var(--brand); }
+.step-item.done { color: var(--ok); background: var(--ok-soft); }
+.step-item.active { color: var(--brand-ink); background: var(--brand); box-shadow: 0 2px 6px rgba(37, 99, 235, .25); }
+
+/* ---------- Phase 1：Tab 切换栏（用于工作台 / 编辑区收拢） ---------- */
+.tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.tab-btn {
+  padding: 8px 14px;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s var(--ease);
+}
+.tab-btn:hover { border-color: var(--brand); color: var(--brand); }
+.tab-btn.active { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+
+/* ---------- Phase 1：导入面板 & 复盘回修提示 ---------- */
+.import-box {
+  border: 1px dashed #93c5fd;
+  background: #f0f7ff;
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin-bottom: 16px;
+}
+.tips-banner {
+  border: 1px solid #eecb92;
+  background: var(--warn-soft);
+  border-left: 4px solid var(--warn);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+}
+.tips-banner ul { margin: 6px 0 0; padding-left: 18px; }
+.next-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+/* ---------- Phase 1：打印态（仅输出教师一页纸能力缺口简报） ---------- */
+@media print {
+  body { background: #fff; }
+  .site-header, .stepper, .tab-bar, #board-brief-print, #msg, #user-list,
+  #board-msg, #board-download-msg, #board-preview-msg, #board-query,
+  #board-download, #board-preview, #board-copy-pitch, #board-job, #board-student,
+  #board-list, #board-algo, #board-frame, #teacher-import, .no-print {
+    display: none !important;
+  }
+  #teacher-board, #brief-card {
+    display: block !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .container { max-width: 100%; padding: 0; }
+}

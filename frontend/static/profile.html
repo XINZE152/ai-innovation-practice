@@ -19,6 +19,7 @@
   <main class="container">
     <h1 class="page-title">技能自评</h1>
     <p class="page-sub">记录你已掌握的技能与熟练程度（0–4 级），用于岗位匹配与简历生成。</p>
+    <div id="student-stepper"></div>
     <div class="grid">
       <section class="card">
         <h2>保存自评（整表覆盖）</h2>
@@ -252,6 +253,9 @@
 
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
+        if (window.CareerUI && window.CareerUI.renderStepper) {
+          window.CareerUI.renderStepper(document.getElementById('student-stepper'), 'profile');
+        }
         loadProfile();
         renderQuiz();
         document.getElementById('quiz-load-btn').addEventListener('click', renderQuiz);

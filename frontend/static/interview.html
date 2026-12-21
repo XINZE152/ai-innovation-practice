@@ -38,6 +38,7 @@
   <main class="container">
     <h1 class="page-title">电话 / 轻视频模拟面试</h1>
     <p class="page-sub">关联简历即可生成针对性一面、二面追问，支持在线录音与完成后自动生成复盘报告。</p>
+    <div id="student-stepper"></div>
 
     <p class="notice" id="mock-warning" style="border:1px solid #dce2ea;border-radius:6px;padding:8px 10px;background:#fff">
       浏览器朗读 + 本地录音回放，非 AI 语音合成；语音 Provider 为 Mock，转写结果需人工核对，不构成真实 AI 面试结论。
@@ -74,6 +75,10 @@
           <button class="ghost" type="button" id="load-btn">载入</button>
         </div>
 
+        <label for="resume-picker">快速选择最近保存的简历（或下方手填 ID）</label>
+        <select id="resume-picker" aria-label="选择关联简历" style="margin-bottom:6px">
+          <option value="">不自动选择（可下方手填）</option>
+        </select>
         <label for="resume-id">关联简历（推荐，填写后按简历项目与技能发问）</label>
         <input id="resume-id" type="text" maxlength="32" placeholder="可留空">
         <button class="primary" type="button" id="start-btn">开始一面</button>
@@ -132,6 +137,9 @@
       <div id="report-reviews"></div>
       <h3>简历回修建议</h3>
       <ul class="list" id="report-tips"></ul>
+      <div class="next-actions">
+        <button class="primary" type="button" id="report-goto-resume" style="margin-top:0">带改进建议去改简历</button>
+      </div>
       <p class="status-foot" id="report-disclaimer"></p>
     </section>
   </main>
@@ -506,8 +514,43 @@
 
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
+        if (window.CareerUI && window.CareerUI.renderStepper) {
+          window.CareerUI.renderStepper(document.getElementById('student-stepper'), 'interview');
+        }
         renderLists(null);
         window.CareerUI.attachCounter(document.getElementById('answer-text'), 2, 4000);
+
+        var picker = document.getElementById('resume-picker');
+        var recent = (window.CareerUI && window.CareerUI.getRecentResumes) ? window.CareerUI.getRecentResumes() : [];
+        recent.forEach(function (item) {
+          var opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item.title + ' (' + item.id.slice(0, 12) + ')';
+          picker.appendChild(opt);
+        });
+        picker.addEventListener('change', function () {
+          if (this.value) { document.getElementById('resume-id').value = this.value; }
+        });
+
+        var params = new URLSearchParams(window.location.search);
+        var urlRid = (params.get('resume_id') || '').trim();
+        if (urlRid) {
+          document.getElementById('resume-id').value = urlRid;
+          picker.value = urlRid;
+        } else if (recent.length) {
+          document.getElementById('resume-id').value = recent[0].id;
+          picker.value = recent[0].id;
+        }
+
+        document.getElementById('report-goto-resume').addEventListener('click', function () {
+          var tips = (current && current.report && Array.isArray(current.report.resume_fix_tips))
+            ? current.report.resume_fix_tips : [];
+          var rid = document.getElementById('resume-id').value.trim();
+          if (window.CareerUI && window.CareerUI.saveInterviewTips) {
+            window.CareerUI.saveInterviewTips(tips, rid);
+          }
+          window.location.assign(rid ? '/resume.html?resume_id=' + encodeURIComponent(rid) : '/resume.html');
+        });
       });
       document.getElementById('mode-voice').addEventListener('click', function () { setMode('voice'); });
       document.getElementById('mode-video').addEventListener('click', function () { setMode('video'); });

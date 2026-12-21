@@ -38,7 +38,40 @@
 
   <main class="container">
     <h1 class="page-title">AI 简历（A4 单页）</h1>
-    <p class="page-sub">填写信息后可预览并导出 A4 单页 PDF。</p>
+    <p class="page-sub">支持导入已有简历一键回填，编辑后预览并导出 A4 单页 PDF。</p>
+    <div id="student-stepper"></div>
+    <div id="interview-tips-banner" class="tips-banner" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <strong>来自最近模拟面试的改进建议：</strong>
+        <button class="link-btn" type="button" id="tips-clear-btn">清空提醒</button>
+      </div>
+      <ul id="interview-tips-list"></ul>
+    </div>
+
+    <section class="import-box" id="rb-import">
+      <div class="status-head" style="margin-bottom:6px">
+        <strong style="font-size:14.5px">导入已有简历一键回填（冷启动加速）</strong>
+        <span class="status-badge">纯本地解析 / 不上传原文</span>
+      </div>
+      <p class="muted" style="margin:0 0 8px">支持上传 <code>.txt</code> / <code>.md</code> / <code>.json</code> 文件，或直接从 Word / PDF 中复制全文粘贴到下方，点击解析自动提取姓名、电话、邮箱、教育、技能、项目与实习经历。</p>
+      <div class="row" style="margin-bottom:8px;align-items:center">
+        <input id="import-resume-file" type="file" accept=".txt,.md,.json" style="width:auto">
+        <select id="recent-resume-select" aria-label="快速切换最近保存的简历">
+          <option value="">快速切换最近保存的简历…</option>
+        </select>
+      </div>
+      <textarea id="import-resume-raw" rows="4" placeholder="粘贴已有简历全文，例如：&#10;张三 | 13800000000 | zhangsan@example.com&#10;教育经历：中国计量大学 人工智能 本科 2023-2027&#10;专业技能：Python、FastAPI、SQL、Git&#10;项目经历：校园问答助手（2026.03-2026.06）负责后端接口开发…"></textarea>
+      <label style="margin:8px 0;display:flex;align-items:center;gap:6px">
+        <input id="import-sync-skills" type="checkbox" checked style="width:auto">
+        回填简历的同时，将提取的技能标签同步保存到「技能自评」
+      </label>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="ghost" type="button" id="import-resume-parse">解析并预览</button>
+        <button class="primary" type="button" id="import-resume-apply" style="margin-top:0" disabled>一键回填到表单</button>
+      </div>
+      <div class="msg" id="import-resume-msg"></div>
+      <div id="import-resume-preview" class="muted" style="margin-top:6px"></div>
+    </section>
 
     <form id="resume-form" autocomplete="off">
       <div class="rb-layout">
@@ -142,9 +175,29 @@
             <button class="ghost" type="button" id="preview-btn">刷新预览</button>
             <button class="ghost" type="button" id="pdf-btn">导出 PDF</button>
           </div>
+          <div class="next-actions">
+            <button class="primary" type="button" id="goto-interview-btn" style="margin-top:0;width:100%">带这份简历去模拟面试</button>
+          </div>
           <div class="msg" id="pdf-result"></div>
+          <div style="margin:8px 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap" id="density-bar">
+            <span class="muted" style="font-size:12px">预览密度：</span>
+            <button class="ghost" type="button" data-density="compact" style="min-height:30px;padding:4px 10px;font-size:12px">紧凑</button>
+            <button class="ghost" type="button" data-density="normal" style="min-height:30px;padding:4px 10px;font-size:12px">标准</button>
+            <button class="ghost" type="button" data-density="relaxed" style="min-height:30px;padding:4px 10px;font-size:12px">舒展</button>
+          </div>
           <iframe id="resume-preview" title="简历预览"></iframe>
           <p class="muted" id="page-info">尚未生成预览。</p>
+
+          <section id="jd-check-card" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+            <div class="status-head" style="margin-bottom:6px">
+              <h3 style="margin:0;font-size:14px">简历 × 目标 JD 逐项体检</h3>
+              <span class="status-badge">规则检测 / 需人工核对</span>
+            </div>
+            <textarea id="jd-check-input" rows="3" placeholder="粘贴目标岗位 JD，一键检查关键词命中率、缺失技能、量化指标与弱动词"></textarea>
+            <button class="ghost" type="button" id="jd-check-btn" style="margin-top:6px">开始逐项体检</button>
+            <div class="msg" id="jd-check-msg"></div>
+            <div id="jd-check-result" style="font-size:13px"></div>
+          </section>
         </section>
       </div>
     </form>
@@ -388,6 +441,10 @@
           if (!res.ok) { handleError(res, msgEl); return; }
           currentId = res.data.resume.resume_id;
           document.getElementById('resume-id').value = currentId;
+          if (window.CareerUI && window.CareerUI.saveRecentResume) {
+            window.CareerUI.saveRecentResume(currentId, data.title);
+            renderRecentSelect();
+          }
           API.showMessage(msgEl, '保存成功，已生成简历，简历 ID：' + currentId
             + '（估算 ' + res.data.estimated_pages + ' 页），正在刷新预览…', false);
           refreshPreview();
@@ -420,10 +477,347 @@
           });
       }
 
+      var parsedImport = null;
+      var KNOWN_SKILLS = [
+        'Python', 'FastAPI', 'Flask', 'Django', 'PyTorch', 'TensorFlow', 'SQL', 'MySQL', 'PostgreSQL',
+        'Redis', 'Docker', 'Linux', 'Git', 'JavaScript', 'TypeScript', 'Vue', 'React', 'Node.js',
+        'Java', 'C++', 'Go', 'RAG', 'LLM', 'Transformer', 'NLP', 'OpenCV', 'Pandas', 'NumPy',
+        'HTML', 'CSS', 'REST', 'API', 'Playwright', '提示词工程', '数据分析', '机器学习', '深度学习'
+      ];
+
+      function renderRecentSelect() {
+        var sel = document.getElementById('recent-resume-select');
+        if (!sel || !window.CareerUI || !window.CareerUI.getRecentResumes) { return; }
+        sel.textContent = '';
+        var ph = document.createElement('option');
+        ph.value = ''; ph.textContent = '快速切换最近保存的简历…';
+        sel.appendChild(ph);
+        window.CareerUI.getRecentResumes().forEach(function (item) {
+          var opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item.title + ' (' + item.id.slice(0, 12) + ')';
+          sel.appendChild(opt);
+        });
+      }
+
+      function renderTipsBanner() {
+        if (!window.CareerUI || !window.CareerUI.getInterviewTips) { return; }
+        var obj = window.CareerUI.getInterviewTips();
+        var box = document.getElementById('interview-tips-banner');
+        var ul = document.getElementById('interview-tips-list');
+        if (!obj || !obj.tips || !obj.tips.length || !box || !ul) { return; }
+        ul.textContent = '';
+        obj.tips.forEach(function (t) {
+          var li = document.createElement('li');
+          li.textContent = String(t);
+          ul.appendChild(li);
+        });
+        box.removeAttribute('hidden');
+      }
+
+      function parseResumeText(rawText) {
+        var text = String(rawText || '').trim();
+        if (!text) { return null; }
+        // 支持直接导入 JSON 备份对象
+        if (text.charAt(0) === '{') {
+          try {
+            var jsonObj = JSON.parse(text);
+            if (jsonObj && typeof jsonObj === 'object') {
+              return jsonObj.resume && typeof jsonObj.resume === 'object' ? jsonObj.resume : jsonObj;
+            }
+          } catch (e) { /* 非合法 JSON 则按纯文本解析 */ }
+        }
+        var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+        var emailMatch = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+        var phoneMatch = text.match(/1[3-9]\d{9}/);
+        var ghMatch = text.match(/https?:\/\/github\.com\/[A-Za-z0-9_.-]+/i);
+
+        var name = '';
+        if (lines.length) {
+          var firstSeg = lines[0].split(/[|｜\/,，\s]+/)[0].trim();
+          if (firstSeg.length >= 2 && firstSeg.length <= 12 && !/[:：@]/.test(firstSeg)) {
+            name = firstSeg;
+          }
+        }
+
+        var foundSkills = [];
+        var skillLine = text.match(/(?:专业技能|技术栈|核心技能|技能)[：:\s]*([^\n]+)/);
+        if (skillLine && skillLine[1]) {
+          skillLine[1].split(/[、,，;；|\/]+/).forEach(function (tok) {
+            var s = tok.trim();
+            if (s && s.length <= 32 && foundSkills.indexOf(s) < 0) { foundSkills.push(s); }
+          });
+        }
+        KNOWN_SKILLS.forEach(function (kw) {
+          if (foundSkills.length >= 20) { return; }
+          var re = /^[A-Za-z0-9.+]+$/.test(kw)
+            ? new RegExp('(^|[^A-Za-z0-9])' + kw.replace(/[.+]/g, '\\$&') + '([^A-Za-z0-9]|$)', 'i')
+            : null;
+          var hit = re ? re.test(text) : text.indexOf(kw) >= 0;
+          if (hit && !foundSkills.some(function (x) { return x.toLowerCase() === kw.toLowerCase(); })) {
+            foundSkills.push(kw);
+          }
+        });
+
+        var eduLine = text.match(/(?:教育经历|教育背景|学历)[：:\s]*([^\n]+)/);
+        var education = eduLine && eduLine[1] ? eduLine[1].trim().slice(0, 120) : '';
+
+        var summaryLine = text.match(/(?:个人简介|自我介绍|求职意向)[：:\s]*([^\n]+)/);
+        var summary = summaryLine && summaryLine[1]
+          ? summaryLine[1].trim().slice(0, 380)
+          : lines.slice(0, 3).join('，').slice(0, 200);
+
+        var parsedProjects = [];
+        var projBlock = text.match(/(?:项目经历|代表项目|课程项目)[：:\s]*([\s\S]*?)(?=(?:实习经历|工作经历|教育经历|教育背景|自我评价|获奖|$))/);
+        if (projBlock && projBlock[1]) {
+          projBlock[1].split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 4)
+            .forEach(function (pl) {
+              var cleaned = pl.replace(/^[-*•\d.]+\s*/, '');
+              var m = cleaned.match(/^([^：:(（]{2,40})[（(]?(\d{4}[^）)]*)?[）)]?[：:\s-]*(.*)$/);
+              parsedProjects.push({
+                title: (m && m[1] ? m[1].trim() : cleaned.slice(0, 30)),
+                period: (m && m[2] ? m[2].trim().slice(0, 50) : ''),
+                description: (m && m[3] ? m[3].trim().slice(0, 280) : cleaned.slice(0, 280))
+              });
+            });
+        }
+
+        var parsedInterns = [];
+        var internBlock = text.match(/(?:实习经历|工作经历)[：:\s]*([\s\S]*?)(?=(?:项目经历|教育经历|教育背景|专业技能|自我评价|获奖|$))/);
+        if (internBlock && internBlock[1]) {
+          internBlock[1].split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 3)
+            .forEach(function (il) {
+              var cleaned = il.replace(/^[-*•\d.]+\s*/, '');
+              parsedInterns.push({
+                company: cleaned.split(/[|｜\/,，\s-]+/)[0].slice(0, 40),
+                role: '实习生',
+                period: '',
+                description: cleaned.slice(0, 400)
+              });
+            });
+        }
+
+        return {
+          name: name,
+          title: (name ? name + ' - 求职简历' : '导入生成简历'),
+          phone: phoneMatch ? phoneMatch[0] : '',
+          email: emailMatch ? emailMatch[0] : '',
+          github: ghMatch ? ghMatch[0] : '',
+          education: education,
+          summary: summary,
+          skills: foundSkills.slice(0, 20),
+          projects: parsedProjects,
+          internships: parsedInterns
+        };
+      }
+
+      function previewImport() {
+        var raw = document.getElementById('import-resume-raw').value;
+        var msg = document.getElementById('import-resume-msg');
+        var box = document.getElementById('import-resume-preview');
+        box.textContent = '';
+        parsedImport = parseResumeText(raw);
+        if (!parsedImport) {
+          document.getElementById('import-resume-apply').disabled = true;
+          API.showMessage(msg, '请先粘贴简历文本或上传 .txt/.md/.json 文件。', true);
+          return;
+        }
+        var parts = [];
+        if (parsedImport.name) { parts.push('姓名：' + parsedImport.name); }
+        if (parsedImport.phone) { parts.push('电话：' + parsedImport.phone); }
+        if (parsedImport.email) { parts.push('邮箱：' + parsedImport.email); }
+        if (parsedImport.education) { parts.push('教育：' + parsedImport.education.slice(0, 36)); }
+        parts.push('技能：' + String((parsedImport.skills || []).length) + ' 项');
+        parts.push('项目：' + String((parsedImport.projects || []).length) + ' 段');
+        parts.push('实习：' + String((parsedImport.internships || []).length) + ' 段');
+        box.textContent = '已识别 → ' + parts.join(' ｜ ');
+        document.getElementById('import-resume-apply').disabled = false;
+        API.showMessage(msg, '解析完成，请核对摘要后点击「一键回填到表单」。', false);
+      }
+
+      function applyImport() {
+        if (!parsedImport) { return; }
+        var msg = document.getElementById('import-resume-msg');
+        fillForm(Object.assign({}, parsedImport, { resume_id: currentId }));
+        var sync = document.getElementById('import-sync-skills').checked;
+        var importedSkills = (parsedImport.skills || []).filter(Boolean);
+        if (sync && importedSkills.length) {
+          var payloadSkills = importedSkills.slice(0, 50).map(function (s) {
+            return { skill_name: String(s).slice(0, 64), level: 2, source: 'self_assessment', note: '从已有简历导入' };
+          });
+          API.put('/api/v1/profile/skills', { skills: payloadSkills, export_authorized: false }).then(function (res) {
+            API.showMessage(msg, res.ok
+              ? '已回填简历表单，并同步 ' + String(payloadSkills.length) + ' 项技能至「技能自评」（默认 Lv.2，可自行调整）。'
+              : '已回填简历表单（技能同步未成功：' + (res.message || res.code) + '）。', !res.ok);
+          });
+        } else {
+          API.showMessage(msg, '已回填简历表单，请核对内容后点击「保存简历」。', false);
+        }
+      }
+
+      var currentDensity = 'normal';
+      var DENSITY_CSS = {
+        compact: 'body{font-size:11px!important;line-height:1.35!important;padding:10px 14px!important;} section,div{margin-bottom:4px!important;}',
+        normal: '',
+        relaxed: 'body{font-size:13px!important;line-height:1.7!important;padding:22px 26px!important;}'
+      };
+
+      function applyPreviewDensity() {
+        var baseHtml = String(window.__lastPreviewHtml || frame.srcdoc || '');
+        if (!baseHtml) { return; }
+        var extra = DENSITY_CSS[currentDensity] || '';
+        if (extra && baseHtml.indexOf('</head>') >= 0) {
+          frame.srcdoc = baseHtml.replace('</head>', '<style>' + extra + '</style></head>');
+        } else {
+          frame.srcdoc = baseHtml;
+        }
+      }
+
+      function runJdCheckup() {
+        var jd = String(document.getElementById('jd-check-input').value || '').trim();
+        var msg = document.getElementById('jd-check-msg');
+        var out = document.getElementById('jd-check-result');
+        out.textContent = '';
+        if (jd.length < 20) {
+          API.showMessage(msg, '请至少粘贴 20 字以上的目标岗位 JD 再体检。', true);
+          return;
+        }
+        var jdSkills = [];
+        KNOWN_SKILLS.forEach(function (kw) {
+          var re = /^[A-Za-z0-9.+]+$/.test(kw)
+            ? new RegExp('(^|[^A-Za-z0-9])' + kw.replace(/[.+]/g, '\\$&') + '([^A-Za-z0-9]|$)', 'i')
+            : null;
+          if ((re ? re.test(jd) : jd.indexOf(kw) >= 0) && jdSkills.indexOf(kw) < 0) {
+            jdSkills.push(kw);
+          }
+        });
+        var cur = payload();
+        var resumeBlob = [
+          cur.title, cur.summary, cur.education, cur.self_review,
+          (cur.skills || []).join(' '),
+          (cur.projects || []).map(function (p) { return p.title + ' ' + p.description; }).join(' '),
+          (cur.internships || []).map(function (i) { return i.company + ' ' + i.role + ' ' + i.description; }).join(' ')
+        ].join(' ').toLowerCase();
+
+        var hit = [], miss = [];
+        jdSkills.forEach(function (kw) {
+          if (resumeBlob.indexOf(kw.toLowerCase()) >= 0) { hit.push(kw); }
+          else { miss.push(kw); }
+        });
+        var pct = jdSkills.length ? Math.round((hit.length / jdSkills.length) * 100) : 100;
+        var summaryP = document.createElement('p');
+        summaryP.style.margin = '4px 0 8px';
+        summaryP.textContent = '关键词命中率：' + String(pct) + '%（命中 ' + String(hit.length) + ' / ' + String(jdSkills.length) + ' 项）';
+        out.appendChild(summaryP);
+
+        if (hit.length) {
+          var hBox = document.createElement('div');
+          hBox.style.marginBottom = '6px';
+          var hl = document.createElement('span'); hl.className = 'muted'; hl.textContent = '已覆盖：';
+          hBox.appendChild(hl);
+          hit.forEach(function (k) {
+            var sp = document.createElement('span'); sp.className = 'gap-pill gap-pill-ok'; sp.textContent = k;
+            hBox.appendChild(sp);
+          });
+          out.appendChild(hBox);
+        }
+        if (miss.length) {
+          var mBox = document.createElement('div');
+          mBox.style.marginBottom = '6px';
+          var ml = document.createElement('span'); ml.className = 'muted'; ml.textContent = '待补充（点一下加入技能）：';
+          mBox.appendChild(ml);
+          miss.forEach(function (k) {
+            var btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'gap-pill gap-pill-warn';
+            btn.style.cursor = 'pointer';
+            btn.textContent = '+ ' + k;
+            btn.addEventListener('click', function () {
+              if (!skills.some(function (x) { return x.toLowerCase() === k.toLowerCase(); }) && skills.length < 20) {
+                skills.push(k); renderSkills();
+                API.showMessage(msg, '已将「' + k + '」加入专业技能，请确认真实掌握后再保存。', false);
+              }
+            });
+            mBox.appendChild(btn);
+          });
+          out.appendChild(mBox);
+        }
+
+        var weakWords = ['参与了', '负责了', '了解了', '学习了', '做过'];
+        var tips = [];
+        (cur.projects || []).forEach(function (p, idx) {
+          var desc = String(p.description || '');
+          if (desc && !/\d/.test(desc)) {
+            tips.push('项目「' + (p.title || ('#' + (idx + 1))) + '」缺少量化数字，建议补充耗时/准确率/用户量等真实指标。');
+          }
+          weakWords.forEach(function (w) {
+            if (desc.indexOf(w) >= 0) {
+              tips.push('项目「' + (p.title || ('#' + (idx + 1))) + '」出现偏弱动词「' + w + '」，可改为「设计/实现/优化/落地」。');
+            }
+          });
+        });
+        if (tips.length) {
+          var ul = document.createElement('ul');
+          ul.style.cssText = 'margin:6px 0 0;padding-left:18px;color:#7a4a0d';
+          tips.slice(0, 6).forEach(function (t) {
+            var li = document.createElement('li'); li.textContent = t; ul.appendChild(li);
+          });
+          out.appendChild(ul);
+        }
+        API.showMessage(msg, '体检完成（规则检测 / 需人工核对，请勿编造未掌握技能或虚构数据）。', false);
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
+        if (window.CareerUI && window.CareerUI.renderStepper) {
+          window.CareerUI.renderStepper(document.getElementById('student-stepper'), 'resume');
+        }
         renderSkills(); renderProjects(); renderEdu(); renderInternships(); renderThemes();
+        renderRecentSelect();
+        renderTipsBanner();
         window.CareerUI.attachCounter(document.getElementById('summary'), 0, 400);
+
+        var params = new URLSearchParams(window.location.search);
+        var urlRid = (params.get('resume_id') || '').trim();
+        if (urlRid) {
+          document.getElementById('resume-id').value = urlRid;
+          loadResume();
+        }
+
+        document.getElementById('tips-clear-btn').addEventListener('click', function () {
+          try { window.sessionStorage.removeItem('career_interview_tips'); } catch (e) { /* 忽略 */ }
+          document.getElementById('interview-tips-banner').setAttribute('hidden', 'hidden');
+        });
+        document.querySelectorAll('#density-bar button[data-density]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            currentDensity = btn.getAttribute('data-density') || 'normal';
+            if (!window.__lastPreviewHtml && frame.srcdoc) { window.__lastPreviewHtml = frame.srcdoc; }
+            applyPreviewDensity();
+          });
+        });
+        document.getElementById('jd-check-btn').addEventListener('click', runJdCheckup);
+
+        document.getElementById('import-resume-file').addEventListener('change', function (ev) {
+          var file = ev.target.files && ev.target.files[0];
+          if (!file) { return; }
+          var reader = new FileReader();
+          reader.onload = function () {
+            document.getElementById('import-resume-raw').value = String(reader.result || '');
+            previewImport();
+          };
+          reader.readAsText(file, 'utf-8');
+        });
+        document.getElementById('import-resume-parse').addEventListener('click', previewImport);
+        document.getElementById('import-resume-apply').addEventListener('click', applyImport);
+        document.getElementById('recent-resume-select').addEventListener('change', function () {
+          if (!this.value) { return; }
+          document.getElementById('resume-id').value = this.value;
+          loadResume();
+        });
+        document.getElementById('goto-interview-btn').addEventListener('click', function () {
+          var target = currentId ? '/interview.html?resume_id=' + encodeURIComponent(currentId) : '/interview.html';
+          window.location.assign(target);
+        });
+
         document.querySelectorAll('.rb-module-btn').forEach(function (btn) {
           btn.addEventListener('click', function () {
             document.querySelectorAll('.rb-module-btn').forEach(function (b) { b.classList.remove('active'); });

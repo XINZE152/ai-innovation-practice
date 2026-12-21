@@ -52,6 +52,7 @@
       <ul class="list" id="board-list"></ul>
       <div class="row" style="margin-top:10px;align-items:center;flex-wrap:wrap;gap:8px">
         <button class="primary" type="button" id="board-download">一键打包下载所选简历 ZIP</button>
+        <button class="ghost" type="button" id="board-copy-pitch">复制企业推荐话术</button>
         <button class="ghost" type="button" id="board-brief-btn">生成一页纸能力缺口简报</button>
         <span class="muted" id="board-selected-count">已勾选 0 名已授权候选人</span>
       </div>
@@ -614,6 +615,35 @@
             document.getElementById('board-query').addEventListener('click', query);
             document.getElementById('board-preview').addEventListener('click', preview);
             document.getElementById('board-download').addEventListener('click', downloadSelected);
+            document.getElementById('board-copy-pitch').addEventListener('click', function () {
+              var msg = document.getElementById('board-download-msg');
+              var data = window.__lastBoardData;
+              var ids = getSelectedIds();
+              if (!data || !ids.length) {
+                API.showMessage(msg, '请先查询推荐并勾选至少一名已授权候选人。', true);
+                return;
+              }
+              var select = document.getElementById('board-job');
+              var jobLabel = (select && select.selectedOptions && select.selectedOptions[0])
+                ? select.selectedOptions[0].textContent : (lastJobId || '目标岗位');
+              var picked = (data.items || []).filter(function (it) { return ids.indexOf(String(it.user_id || '')) >= 0; });
+              var names = picked.map(function (it) {
+                return String(it.display_name || it.user_id) + '（匹配度 ' + String(it.match_score) + '）';
+              }).join('、');
+              var skillsTop = (data.required_skills || []).slice(0, 5).join(' / ');
+              var text = '您好！结合贵司「' + jobLabel + '」的岗位要求（' + skillsTop + '），'
+                + '现推荐以下 ' + String(picked.length) + ' 位已授权导出简历的同学：' + names
+                + '。随函附件包含对应定制简历（PDF/HTML）及推荐汇总表 CSV，供初步筛选参考，欢迎随时联系安排面试。';
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(function () {
+                  API.showMessage(msg, '已复制企业推荐话术到剪贴板，可直接粘贴至邮件或微信。', false);
+                }).catch(function () {
+                  API.showMessage(msg, '推荐话术：' + text, false);
+                });
+              } else {
+                API.showMessage(msg, '推荐话术：' + text, false);
+              }
+            });
             document.getElementById('board-brief-btn').addEventListener('click', renderGapBrief);
             document.getElementById('board-brief-print').addEventListener('click', function () { window.print(); });
 

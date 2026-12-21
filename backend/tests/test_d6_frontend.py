@@ -157,6 +157,48 @@ class D6FrontendTests(unittest.TestCase):
 
         asyncio.run(scenario())
 
+    # 6. Phase 1：简历导入回填、步骤条、简历选择器与教师推荐话术
+    def test_06_phase1_ux_and_resume_import(self) -> None:
+        async def scenario():
+            async with self._client() as client:
+                resume = await client.get("/resume.html")
+                self.assertEqual(resume.status_code, 200)
+                for marker in ('id="student-stepper"', 'id="rb-import"', 'id="import-resume-raw"',
+                               'id="import-resume-apply"', 'id="import-sync-skills"',
+                               'id="recent-resume-select"', 'id="goto-interview-btn"'):
+                    self.assertIn(marker, resume.text)
+
+                interview = await client.get("/interview.html")
+                self.assertEqual(interview.status_code, 200)
+                for marker in ('id="student-stepper"', 'id="resume-picker"', 'id="report-goto-resume"'):
+                    self.assertIn(marker, interview.text)
+
+                me = await client.get("/me.html")
+                self.assertEqual(me.status_code, 200)
+                self.assertIn('id="board-copy-pitch"', me.text)
+
+        asyncio.run(scenario())
+
+    # 7. Phase 2：简历×JD逐项体检、预览密度切换与全站 Stepper 串联
+    def test_07_phase2_jd_checkup_and_density(self) -> None:
+        async def scenario():
+            async with self._client() as client:
+                resume = await client.get("/resume.html")
+                self.assertEqual(resume.status_code, 200)
+                for marker in ('id="tips-clear-btn"', 'id="density-bar"',
+                               'id="jd-check-card"', 'id="jd-check-input"', 'id="jd-check-btn"'):
+                    self.assertIn(marker, resume.text)
+
+                profile = await client.get("/profile.html")
+                self.assertEqual(profile.status_code, 200)
+                self.assertIn('id="student-stepper"', profile.text)
+
+                skills = await client.get("/skills.html")
+                self.assertEqual(skills.status_code, 200)
+                self.assertIn('id="student-stepper"', skills.text)
+
+        asyncio.run(scenario())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
