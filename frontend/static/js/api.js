@@ -5,6 +5,8 @@
  * - **只有真 401 才清令牌并跳登录页**；E_OFFLINE / E_NETWORK / E_TIMEOUT 一律
  *   保留登录态、不跳转，只在页面顶部给出可恢复提示（现场断网防翻车）。
  * - 所有请求带超时上限，避免按钮永久停在「提交中…」。
+ * - PRELAUNCH-01：分级超时（默认 8s；LLM / PDF / 推荐 30s；音频 60s），
+ *   显式 options.timeout 仍优先，便于单个慢接口单独调整。
  */
 (function (global) {
   'use strict';
@@ -12,6 +14,23 @@
   var TOKEN_KEY = 'career_token';
   var DEFAULT_TIMEOUT_MS = 8000;
   var NETWORK_ISSUE_CODES = ['E_OFFLINE', 'E_NETWORK', 'E_TIMEOUT'];
+
+  // PRELAUNCH-01：分级超时规则。只按路径匹配（去掉 query），顺序即优先级。
+  // 真实 LLM 分析、Playwright PDF 渲染、批量下载较慢 → 30s；5 MiB 音频上传 → 60s。
+  var TIMEOUT_RULES = [
+    { re: /^\/api\/v1\/skills\/analyze$/, ms: 30000 },
+    { re: /\/pdf$/, ms: 30000 },
+    { re: /^\/api\/v1\/recommendations\//, ms: 30000 },
+    { re: /\/audio$/, ms: 60000 }
+  ];
+
+  function resolveTimeout(path) {
+    var clean = String(path || '').split('?')[0];
+    for (var i = 0; i < TIMEOUT_RULES.length; i += 1) {
+      if (TIMEOUT_RULES[i].re.test(clean)) { return TIMEOUT_RULES[i].ms; }
+    }
+    return DEFAULT_TIMEOUT_MS;
+  }
 
   /** 是否为「网络类」问题（与真 401 严格区分，auth.js 据此决定要不要清令牌）。 */
   function isNetworkIssue(code) {
@@ -111,7 +130,7 @@
     var controller = typeof AbortController !== 'undefined'
       ? new AbortController() : null;
     var timeoutMs = Number(options.timeout) > 0
-      ? Number(options.timeout) : DEFAULT_TIMEOUT_MS;
+      ? Number(options.timeout) : resolveTimeout(path);
     var timer = null;
     if (controller) {
       init.signal = controller.signal;
@@ -193,6 +212,7 @@
     post: post,
     put: put,
     escapeHtml: escapeHtml,
-    showMessage: showMessage
+    showMessage: showMessage,
+    resolveTimeout: resolveTimeout
   };
 })(window);

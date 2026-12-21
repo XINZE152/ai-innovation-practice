@@ -11,40 +11,30 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav">
-        <a href="/">首页</a><a href="/me.html">我的</a>
-        <a href="/jobs.html">企业需求</a><a href="/skills.html">技能分析</a>
-        <a href="/profile.html">技能自评</a>
-        <a href="/resume.html">AI 简历</a>
-        <a href="/interview.html" class="active">模拟面试</a>
-      </nav>
+      <nav class="site-nav" id="site-nav"></nav>
       <div id="nav-user"></div>
     </div>
   </header>
 
   <main class="container">
     <h1 class="page-title">语音模拟面试</h1>
-    <p class="page-sub">
-      对接 POST /api/v1/interviews、GET /api/v1/interviews/{id}、
-      POST /api/v1/interviews/{id}/answers、POST /api/v1/interviews/{id}/audio。
-      状态机：created → round_one → round_two → completed。
-    </p>
+    <p class="page-sub">按提示完成一轮模拟面试，可随时回看作答记录。</p>
 
     <p class="notice" id="mock-warning" style="border:1px solid #dce2ea;border-radius:6px;padding:8px 10px;background:#fff">
-      当前语音 Provider 为 Mock：转写结果由占位实现产生，需人工核对，不构成真实 AI 面试结论。
+      浏览器朗读 + 本地录音回放，非 AI 语音合成；语音 Provider 为 Mock，转写结果需人工核对，不构成真实 AI 面试结论。
     </p>
 
     <div class="grid">
       <section class="card">
         <h2>面试流程</h2>
-        <label for="interview-id">已有面试 ID（可选，用于继续 / 回看）</label>
+        <label for="interview-id">已有面试记录（可选，用于继续 / 回看）</label>
         <div class="row">
-          <input id="interview-id" type="text" maxlength="32" placeholder="itv_xxxxxxxxxxxxxxxx">
+          <input id="interview-id" type="text" maxlength="32" placeholder="可留空，新建时自动生成">
           <button class="ghost" type="button" id="load-btn">载入</button>
         </div>
 
-        <label for="resume-id">关联简历 ID（可选）</label>
-        <input id="resume-id" type="text" maxlength="32" placeholder="res_xxxxxxxxxxxxxxxx">
+        <label for="resume-id">关联简历（可选）</label>
+        <input id="resume-id" type="text" maxlength="32" placeholder="可留空">
         <button class="primary" type="button" id="start-btn">开始一面</button>
 
         <p class="muted" style="margin-top:12px">
@@ -68,13 +58,16 @@
           我同意本次录音仅用于转写，转写完成后临时音频立即删除
         </label>
         <input id="audio-file" type="file" accept="audio/*">
+        <audio id="player" controls style="width:100%;margin-top:8px"></audio>
+        <p class="muted">选择音频后可在本机回放（回放本身不会上传服务器）。</p>
+        <button class="ghost" type="button" id="speak-btn" style="margin-top:8px">朗读当前问题</button>
         <button class="ghost" type="button" id="audio-btn" style="margin-top:8px">上传音频并转写</button>
         <div class="msg" id="audio-result"></div>
       </section>
 
       <section class="card">
         <h2>面试记录</h2>
-        <p class="muted">本期不提供评分接口，只如实列出问题与作答文本。</p>
+        <p class="muted">本页不提供评分，仅记录问题与作答。</p>
         <ul class="list" id="question-list"></ul>
         <h3>作答清单</h3>
         <ul class="list" id="answer-list"></ul>
@@ -85,6 +78,7 @@
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
   <script src="/static/js/ui.js"></script>
+  <script src="/static/js/nav.js"></script>
   <script>
     (function () {
       'use strict';
@@ -100,6 +94,11 @@
       var audioMsgEl = document.getElementById('audio-result');
       var answerInput = document.getElementById('answer-text');
       var answerBtn = document.getElementById('answer-btn');
+      var player = document.getElementById('player');
+      var audioObjectUrl = '';
+      // 3.2.1 第 4 条：浏览器朗读不等于 AI 语音合成，必须显式标注、保留「需人工核对」
+      var MOCK_NOTICE = '浏览器朗读 + 本地录音回放，非 AI 语音合成；语音 Provider 为 Mock，'
+        + '转写结果需人工核对，不构成真实 AI 面试结论。';
 
       var STATE_LABELS = {
         'created': '已创建',
@@ -115,8 +114,8 @@
         if (gate) {
           var enabled = !!gate.production_enabled;
           document.getElementById('mock-warning').textContent = enabled
-            ? '真实语音 Provider 已启用。'
-            : '当前语音 Provider 为 Mock：转写结果由占位实现产生，需人工核对，不构成真实 AI 面试结论。';
+            ? '真实语音 Provider 已启用；浏览器朗读 + 本地录音回放，非 AI 语音合成，作答结果仍需人工核对。'
+            : MOCK_NOTICE;
         }
       }
 
@@ -257,9 +256,48 @@
             }
             var data = res.data;
             API.showMessage(audioMsgEl,
-              '转写结果（provider=' + data.provider + '，degraded=' + data.degraded
-              + '，临时音频已删除=' + data.temp_file_purged + '）：' + data.transcript, false);
+              '转写结果（临时音频已删除）：' + data.transcript, false);
           });
+      }
+
+      /** PRELAUNCH-01：本地回放。objectURL 只存在于当前页内存，
+       *  切换文件时先 revoke 旧的；不改 POST /{id}/audio 的任何契约。 */
+      function previewLocalAudio() {
+        var input = document.getElementById('audio-file');
+        var file = input.files && input.files[0];
+        if (audioObjectUrl) {
+          URL.revokeObjectURL(audioObjectUrl);
+          audioObjectUrl = '';
+        }
+        if (!file) {
+          player.removeAttribute('src');
+          player.load();
+          return;
+        }
+        audioObjectUrl = URL.createObjectURL(file);
+        player.src = audioObjectUrl;
+        API.showMessage(audioMsgEl, '已载入本地录音，可点击播放器回放。', false);
+      }
+
+      /** 用浏览器内置 TTS 朗读 next_question.text。该字段来自
+       *  POST /interviews、GET /interviews/{id}、POST /interviews/{id}/answers
+       *  响应的 data.next_question，由 renderQuestion() 存进 nextQuestion。
+       *  纯前端、零新接口；必须由用户点击触发，避免浏览器自动播放限制。 */
+      function speakQuestion() {
+        if (!nextQuestion || !nextQuestion.text) {
+          API.showMessage(msgEl, '当前没有可朗读的问题', true);
+          return;
+        }
+        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+          API.showMessage(msgEl, '当前浏览器不支持语音朗读', true);
+          return;
+        }
+        window.speechSynthesis.cancel();
+        var utter = new window.SpeechSynthesisUtterance(String(nextQuestion.text));
+        utter.lang = 'zh-CN';
+        utter.rate = 1;
+        window.speechSynthesis.speak(utter);
+        API.showMessage(msgEl, '正在用浏览器语音朗读当前问题。', false);
       }
 
       document.addEventListener('DOMContentLoaded', function () {
@@ -267,6 +305,8 @@
         renderLists(null);
         window.CareerUI.attachCounter(document.getElementById('answer-text'), 2, 4000);
       });
+      document.getElementById('audio-file').addEventListener('change', previewLocalAudio);
+      document.getElementById('speak-btn').addEventListener('click', speakQuestion);
       document.getElementById('start-btn').addEventListener('click', start);
       document.getElementById('load-btn').addEventListener('click', load);
       document.getElementById('audio-btn').addEventListener('click', uploadAudio);

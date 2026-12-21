@@ -11,30 +11,26 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav">
-        <a href="/">首页</a><a href="/me.html">我的</a>
-        <a href="/jobs.html">企业需求</a><a href="/skills.html" class="active">技能分析</a>
-        <a href="/profile.html">技能自评</a>
-      </nav>
+      <nav class="site-nav" id="site-nav"></nav>
       <div id="nav-user"></div>
     </div>
   </header>
 
   <main class="container">
     <h1 class="page-title">岗位技能分析</h1>
-    <p class="page-sub">对接 POST /api/v1/skills/analyze。粘贴 JD 原文，AI 分析出需掌握的技能。</p>
+    <p class="page-sub">粘贴岗位描述（JD），查看需要掌握的技能。</p>
     <div class="grid">
       <section class="card">
         <h2>JD 分析</h2>
         <form id="skill-form" autocomplete="off">
           <label for="jd_text">岗位描述（不少于 30 字）</label>
           <textarea id="jd_text" name="jd_text" maxlength="20000" required></textarea>
-          <label for="job_id">关联岗位 ID（可选）</label>
-          <input id="job_id" name="job_id" type="text" maxlength="32" placeholder="job_ 开头 16 位十六进制">
+          <label for="job_id">关联岗位（可选）</label>
+          <input id="job_id" name="job_id" type="text" maxlength="32" placeholder="可留空">
           <button class="primary" type="submit" id="submit-btn">分析</button>
           <div class="msg" id="msg"></div>
         </form>
-        <p class="muted">本期为离线关键词兜底（degraded=true），结果仅供演示、待人工复核；AI 输出质量阈值待评审方确认（Q8）。</p>
+        <p class="muted">当前使用离线关键词分析；结果仅供参考，请人工核对。</p>
       </section>
 
       <section class="card">
@@ -46,6 +42,11 @@
             <a class="empty-action" href="#skill-form">去粘贴 JD 分析</a>
           </li>
         </ul>
+        <div class="row" style="margin-top:10px">
+          <button class="ghost" type="button" id="write-profile-btn">一键写入我的技能自评</button>
+        </div>
+        <div class="msg" id="write-profile-msg"></div>
+        <p class="muted">仅带入匹配度较高的技能，并合并到现有自评，不会清空已有条目。</p>
       </section>
 
       <section class="card span-2" id="gap-card">
@@ -53,7 +54,7 @@
           <h2>技能差距与 4 周学习路线图</h2>
           <span class="status-badge">规则生成 / 需人工核对</span>
         </div>
-        <p class="muted">把「本次 JD 分析结果」与「GET /api/v1/profile/skills 的我的自评」在浏览器内做集合运算；不调用 AI、不产生评分。</p>
+        <p class="muted">将本次分析结果与你的技能自评对比，找出已掌握与待补足的技能；不产生评分。</p>
         <div class="msg" id="gap-msg"></div>
         <div class="gap-columns">
           <div>
@@ -75,11 +76,15 @@
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
   <script src="/static/js/ui.js"></script>
+  <script src="/static/js/nav.js"></script>
   <script>
     (function () {
       'use strict';
       var API = window.CareerAPI, Auth = window.CareerAuth;
       var CACHE_KEY = 'career_last_jd_skills';
+      var SAMPLE_JD_KEY = 'career_sample_jd';
+      var PROFILE_SKILL_LIMIT = 50;  // 与 backend profile_service.MAX_SKILLS_PER_USER 对齐
+      var lastSkills = [];           // 最近一次分析的完整标签（含 confidence）
 
       function cacheSkills(names) {
         try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(names)); }
@@ -145,12 +150,106 @@
         });
       }
 
+      /** PRELAUNCH-01：高置信技能一键写入自评。
+       *  PUT /api/v1/profile/skills 是「覆盖式整表替换」，所以必须先 GET 再合并，
+       *  并原样带回 export_authorized / available_period，否则会清空已有自评。 */
+      function writeToProfile() {
+        var btn = document.getElementById('write-profile-btn');
+        var msg = document.getElementById('write-profile-msg');
+        if (!lastSkills.length) {
+          API.showMessage(msg, '请先完成一次 JD 分析。', true);
+          return;
+        }
+        var picked = lastSkills.filter(function (item) {
+          return Number(item && item.confidence) >= 0.8
+            && !!String((item && item.name) || '').trim();
+        }).map(function (item) {
+          return {
+            skill_name: String(item.name).trim().slice(0, 64),
+            level: 2,
+            source: 'self_assessment',
+            note: '来自 JD 分析'
+          };
+        });
+        if (!picked.length) {
+          API.showMessage(msg, '本次分析没有置信度 ≥0.8 的技能，未写入。', true);
+          return;
+        }
+        window.CareerUI.setLoading(btn, true);
+        API.showMessage(msg, '正在读取我的技能自评…', false);
+        API.get('/api/v1/profile/skills').then(function (cur) {
+          if (!cur.ok) {
+            window.CareerUI.setLoading(btn, false);
+            API.showMessage(msg, '读取现有自评失败，为避免覆盖已中止：'
+              + (cur.message || cur.code), true);
+            return;
+          }
+          var existing = Array.isArray(cur.data.skills) ? cur.data.skills : [];
+          var seen = {};
+          existing.forEach(function (item) {
+            if (item && item.skill_name) {
+              seen[String(item.skill_name).toLowerCase()] = true;
+            }
+          });
+          var room = Math.max(0, PROFILE_SKILL_LIMIT - existing.length);
+          var added = [];
+          picked.forEach(function (item) {
+            var key = item.skill_name.toLowerCase();
+            if (!seen[key] && added.length < room) {
+              seen[key] = true;
+              added.push(item);
+            }
+          });
+          if (!added.length) {
+            window.CareerUI.setLoading(btn, false);
+            API.showMessage(msg, existing.length >= PROFILE_SKILL_LIMIT
+              ? '自评已达 ' + PROFILE_SKILL_LIMIT + ' 项上限，未写入。'
+              : '这些技能都已在自评中，无需重复写入。', false);
+            return;
+          }
+          var merged = existing.map(function (item) {
+            var level = Number(item.level);
+            return {
+              skill_name: String(item.skill_name || '').trim(),
+              level: (isFinite(level) && level >= 0 && level <= 4)
+                ? Math.floor(level) : 2,
+              source: 'self_assessment',
+              note: item.note || null
+            };
+          }).concat(added);
+          API.showMessage(msg, '正在合并写入 ' + added.length + ' 项技能自评…', false);
+          API.put('/api/v1/profile/skills', {
+            skills: merged,
+            export_authorized: !!cur.data.export_authorized,
+            available_period: cur.data.available_period || null
+          }).then(function (res) {
+            window.CareerUI.setLoading(btn, false);
+            if (!res.ok) {
+              API.showMessage(msg, '写入失败：' + (res.message || res.code), true);
+              return;
+            }
+            API.showMessage(msg, '已写入 ' + added.length + ' 项技能自评，原有条目已保留。', false);
+            renderGap(lastSkills.map(function (s) { return String(s.name || ''); })
+              .filter(function (n) { return !!n; }));
+          });
+        });
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
+        // 示例岗位库带过来的 JD：填入表单后立即清除，避免下次打开残留
+        try {
+          var sample = sessionStorage.getItem(SAMPLE_JD_KEY);
+          if (sample) {
+            document.getElementById('jd_text').value = sample;
+            sessionStorage.removeItem(SAMPLE_JD_KEY);
+          }
+        } catch (e) { /* 会话存储不可用，忽略 */ }
         window.CareerUI.attachCounter(document.getElementById('jd_text'), 30, 20000);
         var cached = readCachedSkills();
         if (cached.length) { renderGap(cached); }
       });
+      document.getElementById('write-profile-btn').addEventListener('click', writeToProfile);
       document.getElementById('skill-form').addEventListener('submit', function (ev) {
         ev.preventDefault();
         var msg = document.getElementById('msg');
@@ -159,7 +258,7 @@
         var jobId = document.getElementById('job_id').value.trim();
         if (jobId) { payload.job_id = jobId; }
         window.CareerUI.setLoading(btn, true);
-        API.showMessage(msg, '分析中…', false);
+        API.showMessage(msg, '正在解析 JD...', false);
         API.post('/api/v1/skills/analyze', payload).then(function (res) {
           window.CareerUI.setLoading(btn, false);
           var ul = document.getElementById('skill-list');
@@ -168,11 +267,13 @@
             API.showMessage(msg, '分析失败：' + (res.message || res.code), true);
             return;
           }
-          API.showMessage(msg, '完成', false);
           var skills = res.data.skills || [];
+          lastSkills = skills;
+          API.showMessage(document.getElementById('write-profile-msg'), '', false);
+          API.showMessage(msg, '已生成技能标签（共 ' + (res.data.count || 0)
+            + ' 条），分析完成', false);
           API.showMessage(document.getElementById('result-msg'),
-            '共 ' + (res.data.count || 0) + ' 条技能标签' +
-            (res.data.pending_review ? '（待人工复核）' : ''), false);
+            '共 ' + (res.data.count || 0) + ' 条技能标签，结果仅供参考，请人工核对。', false);
           skills.forEach(function (item) {
             var li = document.createElement('li');
             var name = document.createElement('span');

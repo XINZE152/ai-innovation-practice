@@ -11,17 +11,7 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav" id="site-nav">
-        <a href="/" class="active">首页</a>
-        <a href="/register.html">注册</a>
-        <a href="/login.html">登录</a>
-        <a href="/me.html">我的</a>
-        <a href="/jobs.html">企业需求</a>
-        <a href="/skills.html">技能分析</a>
-        <a href="/profile.html">技能自评</a>
-        <a href="/resume.html">AI 简历</a>
-        <a href="/interview.html">模拟面试</a>
-      </nav>
+      <nav class="site-nav" id="site-nav"></nav>
       <div id="nav-user"></div>
     </div>
   </header>
@@ -51,62 +41,17 @@
       </section>
     </div>
 
-    <section class="card status-card" id="system-status-card">
-      <div class="status-head">
-        <h2>系统状态 / 测试看板</h2>
-        <span class="status-badge">规则生成 / 需人工核对</span>
-      </div>
-      <p class="muted">展示本项目的工程完整度指标，不构成验收结论；API 数量由浏览器实时读取 /openapi.json，其余为静态登记。</p>
-      <div class="status-grid" id="status-grid">
-        <div class="status-item">
-          <span class="status-label">API 路径</span>
-          <strong class="status-value" id="status-api-count">读取中…</strong>
-          <span class="muted">实时来自 /openapi.json</span>
-        </div>
-        <div class="status-item">
-          <span class="status-label">自动化测试</span>
-          <strong class="status-value">106 项</strong>
-          <span class="muted">unittest 全绿 / 退出码 0</span>
-        </div>
-        <div class="status-item">
-          <span class="status-label">E2E 状态</span>
-          <strong class="status-value">Passing</strong>
-          <span class="muted">Playwright 真实浏览器全链路</span>
-        </div>
-        <div class="status-item">
-          <span class="status-label">当前模式</span>
-          <strong class="status-value">Mock 演示版</strong>
-          <span class="muted">LLM / ASR / TTS 均为 Mock</span>
-        </div>
-      </div>
-      <p class="status-foot" id="status-foot">最近一次本地回归时间：2026-11-09（D9）｜ 规则生成 / 需人工核对 ｜ 测试数为静态登记，不构成五/3 取证证据。</p>
-    </section>
-
-    <p class="notice">提示：AI 简历与模拟面试页面已上线（D6）；语音面试当前使用 Mock Provider，转写结果需人工核对，不作为真实面试结论。本页在电脑与手机浏览器均可使用。所有数据仅用于本课程项目演示。</p>
+    <p class="notice">提示：语音面试为模拟功能，转写结果需人工核对，不作为真实面试结论。本页在电脑与手机浏览器均可使用。所有数据仅用于本课程项目演示。</p>
   </main>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
+  <script src="/static/js/nav.js"></script>
   <script>
     (function () {
       'use strict';
-      function setText(id, value) {
-        var el = document.getElementById(id);
-        if (el) { el.textContent = String(value); }
-      }
       document.addEventListener('DOMContentLoaded', function () {
         if (window.CareerAuth) { window.CareerAuth.initNav(false); }
-        // 实时读取 OpenAPI 路径数；只读，不写任何存储，失败时给出可判定文案
-        if (typeof fetch !== 'function') { setText('status-api-count', '暂不可用'); return; }
-        fetch('/openapi.json').then(function (resp) {
-          if (!resp.ok) { throw new Error('openapi unavailable'); }
-          return resp.json();
-        }).then(function (spec) {
-          var count = spec && spec.paths ? Object.keys(spec.paths).length : 0;
-          setText('status-api-count', count ? count + ' 条' : '暂不可用');
-        }).catch(function () {
-          setText('status-api-count', '暂不可用');
-        });
       });
     })();
   </script>

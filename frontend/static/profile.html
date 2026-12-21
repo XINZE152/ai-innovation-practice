@@ -11,18 +11,14 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav">
-        <a href="/">首页</a><a href="/me.html">我的</a>
-        <a href="/jobs.html">企业需求</a><a href="/skills.html">技能分析</a>
-        <a href="/profile.html" class="active">技能自评</a>
-      </nav>
+      <nav class="site-nav" id="site-nav"></nav>
       <div id="nav-user"></div>
     </div>
   </header>
 
   <main class="container">
     <h1 class="page-title">技能自评</h1>
-    <p class="page-sub">对接 PUT / GET /api/v1/profile/skills。熟练度 0–4 级；本期只支持自评来源。</p>
+    <p class="page-sub">记录你已掌握的技能与熟练程度（0–4 级），用于岗位匹配与简历生成。</p>
     <div class="grid">
       <section class="card">
         <h2>保存自评（整表覆盖）</h2>
@@ -59,6 +55,7 @@
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
   <script src="/static/js/ui.js"></script>
+  <script src="/static/js/nav.js"></script>
   <script>
     (function () {
       'use strict';

@@ -11,17 +11,14 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav">
-        <a href="/">首页</a><a href="/register.html">注册</a>
-        <a href="/login.html" class="active">登录</a><a href="/jobs.html">企业需求</a>
-      </nav>
+      <nav class="site-nav" id="site-nav"></nav>
       <div id="nav-user"></div>
     </div>
   </header>
 
   <main class="container">
     <h1 class="page-title">登录</h1>
-    <p class="page-sub">对接 POST /api/v1/auth/login；令牌仅保存在本标签页会话（sessionStorage），关闭标签即失效。</p>
+    <p class="page-sub">登录后可保存简历与面试记录。登录状态仅在当前标签页有效，关闭后需重新登录。</p>
     <div class="grid">
       <section class="card">
         <h2>账号登录</h2>
@@ -45,6 +42,7 @@
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
   <script src="/static/js/ui.js"></script>
+  <script src="/static/js/nav.js"></script>
   <script>
     (function () {
       'use strict';

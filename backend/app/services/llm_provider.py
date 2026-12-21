@@ -3,14 +3,19 @@
 契约：docs/api/skills.md。需求来源：二/3（Page 1，P012）
 「用 AI 分析企业的需求，根据企业信息、招聘岗位描述，分析出需要掌握的技能」。
 
-- LLMProvider 接口 + MockProvider（关键词匹配，可验证）+ RealProvider（读 LLM_API_KEY）。
-- 本期默认 MockProvider：`.env.example` 中 LLM_API_KEY 仍为 YOUR_LLM_API_KEY 占位，
-  且本轮边界不调用外部服务、不安装依赖。切换方式见 docs/决策记录.md §7。
-- 真实 Provider 不可用时自动切 Mock 并在响应置 degraded=true，不返回 500。
+- LLMProvider 接口 + MockProvider（关键词匹配，可验证）+ RealProvider（httpx 调
+  OpenAI 兼容 `/chat/completions`，凭证 / BASE_URL / MODEL 全部从 Settings 读取）。
+- 默认仍为 MockProvider（`LLM_PROVIDER=mock`）；切 real 需由项目负责人填写 .env 真值。
+- 真实 Provider 超时 / 401 / 返回不可解析时抛 ProviderUnavailable，由
+  `SkillAnalyzer._run_provider()` 自动切 Mock：响应 `provider=mock`、
+  `degraded=true`、`degraded_reason=real_provider_unavailable`，仍返回 200 而非 500。
+- 不新增第三方依赖：`httpx` 已在 `backend/requirements.txt` 中（延迟导入，保持
+  service 层在依赖缺失时仍可加载）；日志只记异常类型，不打印 key / JD 原文 / 响应体。
 - AI 输出质量阈值依赖 T-02（Q8）确认；本期只保证「≥3 条技能标签」数量要求。
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -29,6 +34,17 @@ JD_MAX = 20_000
 JOB_ID_RE = re.compile(r"^job_[0-9a-f]{16}$")
 # Q8 未确认前的临时阈值：低于此置信度进入待确认队列
 CONFIDENCE_REVIEW_THRESHOLD = 0.6
+
+# PRELAUNCH-01：真实 Provider（OpenAI 兼容 /chat/completions）调用参数
+# 超时后一律抛 ProviderUnavailable → 上层降级 Mock，不拖垮页面（配合前端 30s 超时）
+LLM_TIMEOUT_SECONDS = 20.0
+LLM_MAX_TAGS = 8
+LLM_TAG_MAX_LEN = 64
+LLM_SYSTEM_PROMPT = (
+    "你是招聘岗位技能抽取器。从岗位描述中抽取需要掌握的技能，"
+    "只返回 JSON 数组，元素为技能名称字符串，最多 8 个；"
+    "不要输出解释、Markdown 代码块或多余文字。"
+)
 
 
 class ProviderUnavailable(RuntimeError):
@@ -151,12 +167,47 @@ class MockProvider(LLMProvider):
         )
 
 
-class RealProvider(LLMProvider):
-    """真实大模型 Provider：凭证从 Settings 读取，绝不硬编码。
+def _parse_skill_names(content: Any) -> List[str]:
+    """把 LLM 返回的文本解析成技能名数组。
 
-    本轮边界不调用外部服务、不安装 HTTP 客户端依赖；因此即使凭证有效，
-    analyze() 也会抛 ProviderUnavailable，由 SkillAnalyzer 切换到 MockProvider。
-    凭证填写且依赖就绪后，在此处接入真实 HTTP 调用（切换方式见决策记录 §7）。
+    兼容三种常见返回：裸 JSON 数组、`{"skills": [...]}`、以及被 ```json 代码块
+    包裹的内容；元素可为字符串或 `{"name"|"skill_name": ...}`。解析失败抛
+    ValueError，由调用方统一转成 ProviderUnavailable。
+    """
+    text = str(content or "").strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0].strip()
+    data = json.loads(text)
+    if isinstance(data, dict):
+        data = data.get("skills", data.get("data", []))
+    if not isinstance(data, list):
+        raise ValueError("LLM 响应不是 JSON 数组")
+    names: List[str] = []
+    seen = set()
+    for item in data:
+        raw = (
+            item.get("name", item.get("skill_name", ""))
+            if isinstance(item, dict) else item
+        )
+        name = str(raw or "").strip()[:LLM_TAG_MAX_LEN]
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        names.append(name)
+        if len(names) >= LLM_MAX_TAGS:
+            break
+    return names
+
+
+class RealProvider(LLMProvider):
+    """真实大模型 Provider：凭证 / 地址 / 模型全部从 Settings 读取，绝不硬编码。
+
+    PRELAUNCH-01：用现有 `httpx` 调 OpenAI 兼容 `/chat/completions`（DeepSeek
+    `https://api.deepseek.com/v1`、通义千问 compatible-mode 均可）。任何失败
+    （超时、401、非 2xx、响应不可解析）都抛 `ProviderUnavailable`，交给
+    `SkillAnalyzer._run_provider()` 降级到 MockProvider；**本类不自行造 Mock 结果**，
+    避免降级口径出现两套实现。
     """
 
     name = "real"
@@ -175,7 +226,48 @@ class RealProvider(LLMProvider):
     def analyze(self, jd_text: str) -> ProviderResult:
         if not self.available():
             raise ProviderUnavailable("真实 Provider 凭证未配置或模式未启用")
-        raise ProviderUnavailable("真实 Provider 的 HTTP 客户端未就绪")
+        settings = self._settings
+        base_url = settings.llm_base_url.strip().rstrip("/")
+        model = settings.llm_model.strip()
+        if not base_url or not model:
+            raise ProviderUnavailable("真实 Provider 的 BASE_URL / MODEL 未配置")
+        try:
+            # 延迟导入：业务层在依赖缺失时仍可被测试加载；不新增 requirements 条目
+            import httpx
+
+            response = httpx.post(
+                base_url + "/chat/completions",
+                headers={
+                    "Authorization": "Bearer " + settings.llm_api_key,
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": LLM_SYSTEM_PROMPT},
+                        {"role": "user", "content": jd_text[:JD_MAX]},
+                    ],
+                    "temperature": 0.2,
+                    "stream": False,
+                },
+                timeout=LLM_TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()  # 401 / 429 / 5xx 一律走降级
+            content = response.json()["choices"][0]["message"]["content"]
+            names = _parse_skill_names(content)
+            if not names:
+                raise ValueError("LLM 未返回有效技能标签")
+        except Exception as exc:
+            # 只记异常类型：绝不打印密钥、JD 原文、URL 或响应体（3.2）
+            logger.info(
+                "skills.real_provider_unavailable reason=%s", type(exc).__name__
+            )
+            raise ProviderUnavailable("真实 Provider 调用失败") from None
+        tags = [
+            SkillTag(name=name, confidence=0.9, source="llm")
+            for name in names[:LLM_MAX_TAGS]
+        ]
+        return ProviderResult(tags=tags, provider=self.name, degraded=False)
 
 
 class SkillAnalyzer:

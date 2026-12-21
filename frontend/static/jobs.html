@@ -11,19 +11,24 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav">
-        <a href="/">首页</a><a href="/register.html">注册</a><a href="/login.html">登录</a>
-        <a href="/jobs.html" class="active">企业需求</a>
-        <a href="/skills.html">技能分析</a><a href="/profile.html">技能自评</a>
-      </nav>
+      <nav class="site-nav" id="site-nav"></nav>
       <div id="nav-user"></div>
     </div>
   </header>
 
   <main class="container">
     <h1 class="page-title">企业人才需求</h1>
-    <p class="page-sub">对接 POST /api/v1/jobs 与 GET /api/v1/jobs/mine。老师、在校生、校友均可录入。</p>
+    <p class="page-sub">浏览示例岗位，或录入你了解的企业需求。</p>
     <div class="grid">
+      <section class="card span-2" id="sample-jobs">
+        <div class="status-head">
+          <h2>示例岗位库</h2>
+          <span class="status-badge">内置示例 / 仅供演示</span>
+        </div>
+        <p class="muted">以下为内置示例岗位，非实时招聘信息，仅供演示。点击「用这条 JD 分析」即可直接分析岗位技能，无需录入。</p>
+        <ul class="list" id="sample-job-list"></ul>
+      </section>
+
       <section class="card">
         <h2>录入需求</h2>
         <form id="job-form" autocomplete="off">
@@ -38,7 +43,7 @@
           <button class="primary" type="submit" id="submit-btn">提交</button>
           <div class="msg" id="msg"></div>
         </form>
-        <p class="muted">「可实习时间段」是二/7「时间要求」的临时口径，判据待评审方确认（Q8）。</p>
+        <p class="muted">可实习时间段可留空，便于推荐时参考。</p>
       </section>
 
       <section class="card">
@@ -53,10 +58,60 @@
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
   <script src="/static/js/ui.js"></script>
+  <script src="/static/js/nav.js"></script>
   <script>
     (function () {
       'use strict';
       var API = window.CareerAPI, Auth = window.CareerAuth;
+      var SAMPLE_JD_KEY = 'career_sample_jd';
+      var SAMPLE_JOBS = [
+        {
+          company: '中国电信江西公司', position: 'AI 解决方案实习生',
+          period: '2027-03-01 至 2027-06-30',
+          jd: '负责大模型应用场景的需求梳理与方案编写，要求熟悉 Python、FastAPI 与提示词工程，具备良好的沟通表达和文档能力，能配合完成项目交付与现场演示。'
+        },
+        {
+          company: '杭州云栖智能科技', position: '多模态算法实习生',
+          period: '2027-07-01 至 2027-09-30',
+          jd: '参与视觉语言模型的评测与数据清洗工作，要求掌握 Python、PyTorch、图像处理基础，有课程项目或竞赛经历者优先，需能阅读英文论文并复现实验。'
+        },
+        {
+          company: '校友企业·星桥数据', position: '后端开发实习生',
+          period: '2027-01-15 至 2027-04-15',
+          jd: '参与内部管理系统的接口开发与单元测试，要求熟悉 REST 接口设计、JSON 数据持久化、Git 协作流程，具备排查线上问题的耐心与文档习惯。'
+        }
+      ];
+
+      function renderSamples() {
+        var ul = document.getElementById('sample-job-list');
+        ul.textContent = '';
+        SAMPLE_JOBS.forEach(function (job, idx) {
+          var li = document.createElement('li');
+          var title = document.createElement('strong');
+          title.textContent = job.company + ' · ' + job.position;
+          li.appendChild(title);
+          var meta = document.createElement('div');
+          meta.className = 'muted';
+          meta.textContent = '可实习时间：' + job.period;
+          li.appendChild(meta);
+          var jd = document.createElement('div');
+          jd.className = 'muted';
+          jd.textContent = job.jd;
+          li.appendChild(jd);
+          var btn = document.createElement('button');
+          btn.className = 'ghost';
+          btn.type = 'button';
+          btn.textContent = '用这条 JD 分析';
+          btn.setAttribute('data-sample-index', String(idx));
+          btn.addEventListener('click', function () {
+            try { sessionStorage.setItem(SAMPLE_JD_KEY, job.jd); }
+            catch (e) { /* 隐私模式下不可用，降级为直接跳转（用户可手动粘贴） */ }
+            window.location.assign('/skills.html');
+          });
+          li.appendChild(btn);
+          ul.appendChild(li);
+        });
+      }
 
       function renderJobs(items) {
         var ul = document.getElementById('job-list');
@@ -83,9 +138,7 @@
           li.appendChild(title);
           var meta = document.createElement('div');
           meta.className = 'muted';
-          meta.textContent = '岗位 ID：' + String(job.job_id || '') +
-            ' ｜ 录入角色：' + String(job.creator_role || '') +
-            ' ｜ 时间：' + String(job.internship_period || '未提供');
+          meta.textContent = '可实习时间：' + String(job.internship_period || '未提供');
           li.appendChild(meta);
           var jd = document.createElement('div');
           jd.className = 'muted';
@@ -111,6 +164,7 @@
 
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
+        renderSamples();
         loadJobs();
         window.CareerUI.attachCounter(document.getElementById('jd_text'), 30, 20000);
       });

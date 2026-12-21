@@ -11,19 +11,14 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav">
-        <a href="/">首页</a><a href="/me.html" class="active">我的</a>
-        <a href="/jobs.html">企业需求</a><a href="/skills.html">技能分析</a>
-        <a href="/profile.html">技能自评</a><a href="/resume.html">AI 简历</a>
-        <a href="/interview.html">模拟面试</a>
-      </nav>
+      <nav class="site-nav" id="site-nav"></nav>
       <div id="nav-user"></div>
     </div>
   </header>
 
   <main class="container">
     <h1 class="page-title">我的</h1>
-    <p class="page-sub">对接 GET /api/v1/auth/me。仅展示当前登录者的公开信息。</p>
+    <p class="page-sub">查看你的账号信息与快捷入口。</p>
     <div class="grid">
       <section class="card">
         <h2>账号信息</h2>
@@ -47,13 +42,13 @@
         <h2>教师端 · 人岗推荐看板</h2>
         <span class="status-badge">规则生成 / 需人工核对</span>
       </div>
-      <p class="muted">复用现有推荐接口；匹配度由规则算法产生（provider=mock），不是 AI 评分，也不构成录用结论。仅教师角色可见。</p>
+      <p class="muted">匹配依据由规则计算生成，仅供参考，不构成录用结论。仅教师角色可见。</p>
       <div class="row">
         <select id="board-job" aria-label="选择岗位"></select>
         <button class="ghost" type="button" id="board-query">查询推荐</button>
       </div>
       <div class="msg" id="board-msg"></div>
-      <div class="board-algo" id="board-algo">尚未查询。选择岗位后点击「查询推荐」，这里会显示算法名称、公式与 q8_pending 标记。</div>
+      <div class="board-algo" id="board-algo">尚未查询。选择岗位后点击「查询推荐」，这里会显示匹配依据与候选人。</div>
       <ul class="list" id="board-list"></ul>
       <h3>定制简历预览（可选）</h3>
       <div class="row">
@@ -69,6 +64,7 @@
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
   <script src="/static/js/ui.js"></script>
+  <script src="/static/js/nav.js"></script>
   <script>
     (function () {
       'use strict';
@@ -128,12 +124,9 @@
       function renderAlgorithm(data) {
         var algo = data.algorithm || {};
         setText('board-algo',
-          '算法：' + String(algo.name || '—')
-          + ' ｜ formula：' + String(algo.formula || '—')
-          + ' ｜ provider：' + String(algo.provider || '—')
-          + ' ｜ period_filter_applied：' + String(algo.period_filter_applied)
-          + ' ｜ q8_pending：' + String(algo.q8_pending)
-          + '（判据待评审方书面确认，本结果不作为最终结论）'
+          '匹配依据：技能匹配度 60% + 熟练度 40%'
+          + (algo.period_filter_applied ? '；已按可实习时间筛选' : '')
+          + '；结果仅供参考，不构成录用结论。'
           + '\n岗位要求：' + (data.required_skills || []).join(' / ')
           + ' ｜ 共 ' + String(data.total || 0) + ' 名候选人，返回 ' + String(data.returned || 0) + ' 名。'
         );
@@ -250,12 +243,7 @@
           var frame = document.getElementById('board-frame');
           frame.removeAttribute('hidden');
           frame.srcdoc = String(res.data.html || '');
-          var source = res.data.source || {};
-          API.showMessage(msg, '规则生成 / 需人工核对：模板 '
-            + String(res.data.template || '') + '，估算 '
-            + String(res.data.estimated_pages) + ' 页，技能来源 '
-            + String(source.skills_from || '—') + '，项目来源 '
-            + String(source.projects_from || '—') + '。', false);
+          API.showMessage(msg, '规则生成 / 需人工核对：已生成 A4 单页预览，内容基于本人简历与岗位要求重新组织，不编造经历。', false);
         });
       }
 

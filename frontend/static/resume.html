@@ -11,31 +11,22 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav">
-        <a href="/">首页</a><a href="/me.html">我的</a>
-        <a href="/jobs.html">企业需求</a><a href="/skills.html">技能分析</a>
-        <a href="/profile.html">技能自评</a>
-        <a href="/resume.html" class="active">AI 简历</a>
-        <a href="/interview.html">模拟面试</a>
-      </nav>
+      <nav class="site-nav" id="site-nav"></nav>
       <div id="nav-user"></div>
     </div>
   </header>
 
   <main class="container">
     <h1 class="page-title">AI 简历（A4 单页）</h1>
-    <p class="page-sub">
-      对接 POST / GET / PUT /api/v1/resumes、GET /api/v1/resumes/{id}/html、POST /api/v1/resumes/{id}/pdf。
-      固定 A4 模板，服务端实测页数须 ≤ 1.5 页。
-    </p>
+    <p class="page-sub">填写信息后可预览并导出 A4 单页 PDF。</p>
 
     <div class="grid">
       <section class="card">
         <h2>简历内容</h2>
         <form id="resume-form" autocomplete="off">
-          <label for="resume-id">已有简历 ID（可选，用于载入 / 编辑）</label>
+          <label for="resume-id">已有简历（可选，用于载入 / 编辑）</label>
           <div class="row">
-            <input id="resume-id" type="text" maxlength="32" placeholder="res_xxxxxxxxxxxxxxxx">
+            <input id="resume-id" type="text" maxlength="32" placeholder="可留空，新建时自动生成">
             <button class="ghost" type="button" id="load-btn">载入</button>
           </div>
 
@@ -68,7 +59,7 @@
 
       <section class="card">
         <h2>预览与导出</h2>
-        <p class="muted">预览使用服务端模板渲染结果，放入 iframe 的 srcdoc，不经宿主页 innerHTML。</p>
+        <p class="muted">预览与导出的 PDF 版式一致。</p>
         <div class="row">
           <button class="ghost" type="button" id="preview-btn">刷新预览</button>
           <button class="ghost" type="button" id="pdf-btn">导出 PDF</button>
@@ -84,6 +75,7 @@
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
   <script src="/static/js/ui.js"></script>
+  <script src="/static/js/nav.js"></script>
   <script>
     (function () {
       'use strict';
@@ -201,10 +193,14 @@
       function loadResume() {
         var id = document.getElementById('resume-id').value.trim();
         if (!id) { API.showMessage(msgEl, '请填写简历 ID', true); return; }
+        var loadBtn = document.getElementById('load-btn');
+        window.CareerUI.setLoading(loadBtn, true);
+        API.showMessage(msgEl, '正在载入简历…', false);
         API.get('/api/v1/resumes/' + encodeURIComponent(id)).then(function (res) {
+          window.CareerUI.setLoading(loadBtn, false);
           if (!res.ok) { handleError(res, msgEl); return; }
           fillForm(res.data.resume);
-          API.showMessage(msgEl, '已载入，可编辑后保存。', false);
+          API.showMessage(msgEl, '已载入简历，正在生成预览…', false);
           pageInfoEl.textContent = '服务端估算页数：' + res.data.estimated_pages;
           refreshPreview();
         });
@@ -212,13 +208,18 @@
 
       function refreshPreview() {
         if (!currentId) { API.showMessage(pdfMsgEl, '请先保存简历再预览', true); return; }
+        var previewBtn = document.getElementById('preview-btn');
+        window.CareerUI.setLoading(previewBtn, true);
+        API.showMessage(pdfMsgEl, '正在生成简历预览…', false);
         API.get('/api/v1/resumes/' + encodeURIComponent(currentId) + '/html')
           .then(function (res) {
+            window.CareerUI.setLoading(previewBtn, false);
             if (!res.ok) { handleError(res, pdfMsgEl); return; }
             // 服务端模板已对用户输入做过 HTML 转义；用 srcdoc 隔离，不写入宿主页
             frame.srcdoc = res.data.html || '';
             pageInfoEl.textContent = '模板：' + (res.data.template || '')
               + ' ｜ 估算页数：' + res.data.estimated_pages;
+            API.showMessage(pdfMsgEl, '预览已生成，可导出 PDF。', false);
           });
       }
 
@@ -228,7 +229,7 @@
         if (!data.title) { API.showMessage(msgEl, '请填写简历标题', true); return; }
         if (!data.summary) { API.showMessage(msgEl, '请填写个人简介', true); return; }
         window.CareerUI.setLoading(btn, true);
-        API.showMessage(msgEl, '保存中…', false);
+        API.showMessage(msgEl, '正在保存简历…', false);
         var req = currentId
           ? API.put('/api/v1/resumes/' + encodeURIComponent(currentId), data)
           : API.post('/api/v1/resumes', data);
@@ -237,8 +238,8 @@
           if (!res.ok) { handleError(res, msgEl); return; }
           currentId = res.data.resume.resume_id;
           document.getElementById('resume-id').value = currentId;
-          API.showMessage(msgEl, '保存成功，简历 ID：' + currentId
-            + '（估算 ' + res.data.estimated_pages + ' 页）', false);
+          API.showMessage(msgEl, '保存成功，已生成简历，简历 ID：' + currentId
+            + '（估算 ' + res.data.estimated_pages + ' 页），正在刷新预览…', false);
           refreshPreview();
         });
       }
@@ -247,12 +248,14 @@
         if (!currentId) { API.showMessage(pdfMsgEl, '请先保存简历再导出', true); return; }
         var pdfBtn = document.getElementById('pdf-btn');
         window.CareerUI.setLoading(pdfBtn, true);
-        API.showMessage(pdfMsgEl, '正在渲染 PDF…', false);
+        API.showMessage(pdfMsgEl, '正在排版 A4 简历…', false);
         API.post('/api/v1/resumes/' + encodeURIComponent(currentId) + '/pdf')
           .then(function (res) {
             window.CareerUI.setLoading(pdfBtn, false);
             if (!res.ok) { handleError(res, pdfMsgEl); return; }
             var data = res.data;
+            API.showMessage(pdfMsgEl, '已生成 ' + data.pdf_pages
+              + ' 页 PDF，正在下载…', false);
             var binary = atob(data.content_base64 || '');
             var bytes = new Uint8Array(binary.length);
             for (var i = 0; i < binary.length; i += 1) { bytes[i] = binary.charCodeAt(i); }

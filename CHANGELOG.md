@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## [产品化界面收敛] 2026-12-21 — UI-PROD-01
+
+- **任务标识**：`UI-PROD-01`（配套 `NAV-01` 已先期完成统一导航）。
+- **范围**：按用户反馈收敛面向用户的界面——① 企业需求页内置 3 条示例岗位（非实时招聘信息），一键带入 JD 分析，不写盘、不写 usage_event；② 首页删除「系统状态 / 测试看板」（API 路径数 / 测试数 / E2E / Mock 模式），去掉 D6 / Mock Provider 字样；③ 全站清理接口名、字段名、状态机、provider/q8_pending/fixed_a4 等技术暴露文案，保留「需人工核对」合规标注。
+- **未新增接口**：`create_app().openapi()` 仍 **19 条路径**（三处 19 断言未改）；未新增 Python 依赖；未新增测试用例（仍 **106 项**，仅改断言）；未改 `backend/.data/` 任何取证数据；后端业务契约（响应字段 `template` / `q8_pending` 等）保持不变，仅前端不再展示。
+- **改动文件**：`frontend/static/js/nav.js`（NAV-01）、9 个页面 HTML、`backend/tests/test_e2e_playwright.py`（删状态卡断言、锚点改为「匹配依据」「A4 单页」、删输出字段 `status_api_count`）、`README.md`、`docs/测试与证据登记.md`、`docs/待完成事项.md`、`TodoList.md`。
+- **证据**：`python -m unittest discover -s backend/tests -p "test_*.py"` → `Ran 106 tests ... OK` / 退出码 0；Playwright 实测示例岗位一键带入 JD、首页无测试看板、登录后 7 页导航一致；`create_app().openapi()` → 19 条路径。
+- **验收口径**：本轮为界面产品化收敛，不改变门禁结论；T-12 / T-13 / 五/3 仍待项目负责人，演示数据不计入真人取证。
+
+## [上线前优化] 2026-11-11 — PRELAUNCH-01
+
+- **任务标识**：`PRELAUNCH-01`
+- **范围**：外网穿透指导 + `.env` 固化 + 真实 LLM Provider + 分级超时 + 前端阶段性加载态 / 语音体验 + 一键写入技能自评。
+- **未新增接口**：`create_app().openapi()` 仍 **19 条路径**（两处 19 断言未改）。未新增 Python 依赖（复用已在 `requirements.txt` 的 `httpx`）、未引入任何 npm 库、未新增测试用例（仍 **106 项**）、未改 `backend/.data/` 任何取证数据。
+- **改动文件**：`backend/app/services/llm_provider.py`、`backend/requirements.txt`（仅注释口径）、`frontend/static/js/api.js`、`frontend/static/skills.html`、`frontend/static/resume.html`、`frontend/static/interview.html`、`docs/api/skills.md`（新增 §5 变更记录）、`docs/决策记录.md`（§7.2 步骤⑤ 更新）、`.env.example`（补 `TOKEN_TTL_SECONDS` 说明）。
+- **契约**：`POST /api/v1/skills/analyze` 字段结构、URL、Method、权限、错误码均不变；仅 `provider` 可能返回 `real`、`source` 可能返回 `llm`、`degraded` 可能 `false`、`degraded_reason` 可能 `null`。超时 / 401 / 非 2xx / 响应不可解析一律降级为 `provider=mock` + `degraded=true` + `degraded_reason=real_provider_unavailable`，返回 200 而非 500。
+- **回归修复**：`resume.html` 保存成功文案改为「保存成功，已生成简历…」，保留 `test_e2e_playwright.py::wait_for_function` 的「保存成功」断言子串。
+- **证据**：`python -m unittest discover -s backend/tests -p "test_*.py"` → `Ran 106 tests ... OK` / 退出码 0；`path_count=19` / 0；`python -m pip check` → `No broken requirements found.` / 0；`node --check` 覆盖 api.js 与 3 个内联脚本 / 0；分级超时 8 例取值 / 0；RealProvider 成功 / 401 / 超时 / 坏 JSON 四情形内联验证 `ALL_ASSERTIONS_OK` / 0；一键写入合并无损验证 `NO_DATA_LOSS_OK` / 0。
+- **阻塞（未执行）**：`.env` 的自动改写与只读脱敏核对均被本机安全检查拦截（未获授权），Agent 未重试、未绕过、未代填，也**无法核实该命令是否已落盘**。三项配置改由项目负责人按本轮对话给出的 PowerShell 步骤本地执行，登记为 `T-15`。
+- **未做**：未把 `LLM_PROVIDER` 切为 `real`、未填任何真实凭证、未发起外部调用、未部署外网、未生成真人取证数据。
+
 ## [初始基线] 2026-11-07 — 启动基线初始化-01
 
 - **任务标识**：`启动基线初始化-01`

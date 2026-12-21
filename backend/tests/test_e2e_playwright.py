@@ -280,13 +280,12 @@ class E2EPlaywrightTest(unittest.TestCase):
         page.goto(f"{self.base_url}/")
         page.wait_for_selector("#nav-user .nav-name", timeout=20_000)
         self.assertIn(E2E_DISPLAY_NAME, page.inner_text("#nav-user"))
-        # FEATURE-GAP-01 ③：状态卡必须实时从 /openapi.json 取到 19 条路径
-        page.wait_for_function(
-            "() => /\\d+\\s*条/.test(document.getElementById('status-api-count').textContent)",
-            timeout=15_000,
-        )
-        self.assertIn("19 条", page.inner_text("#status-api-count"))
-        self.assertIn("规则生成 / 需人工核对", page.inner_text("#system-status-card"))
+        # UI-PROD-01 B：首页测试看板已移除，改为断言导航统一（登录后 7 项、无注册/登录）
+        nav_items = page.locator("#site-nav a").all_inner_texts()
+        self.assertIn("我的", nav_items)
+        self.assertIn("AI 简历", nav_items)
+        self.assertNotIn("注册", nav_items)
+        self.assertNotIn("登录", nav_items)
         shot_login = self._shot(SHOT_LOGIN)
 
         # 5) 生成简历：标题 + 简介 + 2 个技能 + 1 段项目经历 + 教育经历
@@ -543,7 +542,8 @@ class E2EPlaywrightTest(unittest.TestCase):
             "() => document.querySelectorAll('#board-list li').length > 0",
             timeout=30_000,
         )
-        self.assertIn("q8_pending", page.inner_text("#board-algo"))
+        # UI-PROD-01 C：技术字段已改为用户语言，锚点改为「匹配依据」
+        self.assertIn("匹配依据", page.inner_text("#board-algo"))
         self.assertIn("规则生成 / 需人工核对", page.inner_text("#teacher-board"))
         self.assertGreater(len(page.locator("#board-list li .gap-pill").all()), 0)
         # 可选能力：定制简历预览（服务端模板 HTML 渲染进 iframe srcdoc）
@@ -558,13 +558,13 @@ class E2EPlaywrightTest(unittest.TestCase):
         )
         preview_msg = page.inner_text("#board-preview-msg")
         self.assertIn("规则生成 / 需人工核对", preview_msg)
-        self.assertIn("fixed_a4_single_page_v1", preview_msg)
+        # UI-PROD-01 C：模板标识已改为用户语言，锚点改为「A4 单页」
+        self.assertIn("A4 单页", preview_msg)
         shot_board = self._shot(SHOT_BOARD)
 
         print(
             "E2E-01 feature cards: " + json.dumps(
                 {
-                    "status_api_count": "19 条",
                     "gap_roadmap_weeks": 4,
                     "teacher_job_id": teacher.get("job_id", ""),
                     "board_candidates": len(page.locator("#board-list li").all()),
