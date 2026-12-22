@@ -7,14 +7,29 @@
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body>
-  <header class="site-header">
-    <div class="nav-inner">
-      <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav" id="site-nav"></nav>
-      <div id="nav-user"></div>
+<body class="app-shell">
+  <aside class="app-sidebar" id="app-sidebar" aria-label="主导航">
+    <div class="sidebar-head">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">AI</span>
+        <span class="brand-text">职业发展助手</span>
+      </a>
+      <button class="sidebar-collapse-btn" id="sidebar-collapse" type="button" aria-label="折叠侧边栏" title="折叠侧边栏"></button>
     </div>
-  </header>
+    <nav class="site-nav" id="site-nav"></nav>
+    <div class="sidebar-foot" id="sidebar-foot"></div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+  <div class="app-main-wrap">
+    <header class="app-topbar site-header">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="打开菜单"></button>
+        <button class="topbar-expand-btn" id="topbar-expand" type="button" aria-label="展开侧边栏" title="展开侧边栏"></button>
+        <div class="topbar-breadcrumb" id="topbar-breadcrumb"></div>
+      </div>
+      <div id="nav-user"></div>
+    </header>
 
   <main class="container">
     <h1 class="page-title">企业人才需求</h1>
@@ -31,7 +46,7 @@
 
       <section class="card">
         <h2>录入需求</h2>
-        <div style="border:1px dashed #cbd5e1;border-radius:8px;padding:10px;margin-bottom:12px;background:#f8fafc">
+        <div class="dashed-box">
           <label for="jd-paste-raw">粘贴乱序 JD 一键解析回填（可选）</label>
           <textarea id="jd-paste-raw" rows="3" placeholder="直接粘贴来自招聘网站或微信群的整段 JD 文本，点击按钮自动提取企业、岗位、实习时间并回填表单"></textarea>
           <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">
@@ -73,6 +88,7 @@
       </section>
     </div>
   </main>
+  </div>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>

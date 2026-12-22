@@ -1,4 +1,4 @@
-/* 注册 / 登录 / 当前用户 / 页面级角色守卫（D5-01 / P1-1）
+/* 注册 / 登录 / 当前用户 / 页面级角色守卫（D5-01 / P1-1 / UI-REFACTOR-01）
  * 依赖 api.js。令牌与角色仅存 sessionStorage，不写 localStorage、不写日志、不进 URL。
  * 关键：me() 失败时严格区分「真 401」与「离线 / 断网 / 超时」——
  * 只有真 401 才清令牌并跳登录页；网络类错误保留登录态与当前页面。
@@ -53,8 +53,7 @@
     p.textContent = '你当前登录的角色为「' + roleLabel(role)
       + '」。个人技能自评、AI 简历与模拟面试仅面向学生账号开放，以保证学生个人数据与取证记录隔离。';
     var actions = document.createElement('div');
-    actions.className = 'row';
-    actions.style.cssText = 'gap:10px;margin-top:16px;flex-wrap:wrap';
+    actions.className = 'cta-row';
     var back = document.createElement('a');
     back.className = 'primary';
     back.href = '/me.html';
@@ -80,6 +79,7 @@
       if (slot) {
         slot.textContent = '';
         var a = document.createElement('a');
+        a.className = 'nav-guest-link';
         a.href = '/login.html';
         a.textContent = '登录 / 注册';
         slot.appendChild(a);
@@ -111,13 +111,21 @@
       }
       if (slot) {
         slot.textContent = '';
+        var displayName = user.display_name || '用户';
+        var avatar = document.createElement('span');
+        avatar.className = 'nav-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.textContent = displayName.charAt(0).toUpperCase();
+        slot.appendChild(avatar);
+
         var name = document.createElement('span');
         name.className = 'nav-name';
-        name.textContent = (user.display_name || '用户') + ' (' + roleLabel(role) + ')';
+        name.textContent = displayName + ' (' + roleLabel(role) + ')';
         slot.appendChild(name);
+
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'link-btn';
+        btn.className = 'nav-logout-btn';
         btn.textContent = '退出';
         btn.addEventListener('click', logout);
         slot.appendChild(btn);

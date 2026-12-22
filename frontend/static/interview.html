@@ -6,41 +6,37 @@
   <title>模拟面试 - 职业发展助手</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
-  <style>
-    .mode-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
-    .mode-btn { padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #334155; cursor: pointer; font-size: 14px; }
-    .mode-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
-    .video-stage { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #0f172a; color: #f8fafc; }
-    .stage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
-    @media (max-width: 600px) { .stage-grid { grid-template-columns: 1fr; } }
-    .interviewer-card { padding: 16px 12px; border-radius: 8px; background: #1e293b; text-align: center; }
-    .pulse-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; margin-right: 6px; animation: itvPulse 1.4s infinite; }
-    @keyframes itvPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-    .local-cam { width: 100%; max-height: 180px; border-radius: 8px; background: #020617; object-fit: cover; transform: scaleX(-1); }
-    .rec-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
-    .report-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
-    @media (max-width: 600px) { .report-kpis { grid-template-columns: repeat(2, 1fr); } }
-    .kpi-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; text-align: center; background: #f8fafc; }
-    .kpi-val { font-size: 22px; font-weight: 700; color: #2563eb; }
-    .kpi-label { font-size: 12px; color: #64748b; }
-    .review-item { border-left: 3px solid #2563eb; padding: 6px 10px; margin-bottom: 8px; background: #f8fafc; border-radius: 4px; }
-  </style>
 </head>
-<body>
-  <header class="site-header">
-    <div class="nav-inner">
-      <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav" id="site-nav"></nav>
-      <div id="nav-user"></div>
+<body class="app-shell">
+  <aside class="app-sidebar" id="app-sidebar" aria-label="主导航">
+    <div class="sidebar-head">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">AI</span>
+        <span class="brand-text">职业发展助手</span>
+      </a>
+      <button class="sidebar-collapse-btn" id="sidebar-collapse" type="button" aria-label="折叠侧边栏" title="折叠侧边栏"></button>
     </div>
-  </header>
+    <nav class="site-nav" id="site-nav"></nav>
+    <div class="sidebar-foot" id="sidebar-foot"></div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+  <div class="app-main-wrap">
+    <header class="app-topbar site-header">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="打开菜单"></button>
+        <button class="topbar-expand-btn" id="topbar-expand" type="button" aria-label="展开侧边栏" title="展开侧边栏"></button>
+        <div class="topbar-breadcrumb" id="topbar-breadcrumb"></div>
+      </div>
+      <div id="nav-user"></div>
+    </header>
 
   <main class="container">
     <h1 class="page-title">电话 / 轻视频模拟面试</h1>
     <p class="page-sub">关联简历即可生成针对性一面、二面追问，支持在线录音与完成后自动生成复盘报告。</p>
     <div id="student-stepper"></div>
 
-    <p class="notice" id="mock-warning" style="border:1px solid #dce2ea;border-radius:6px;padding:8px 10px;background:#fff">
+    <p class="notice-box" id="mock-warning">
       浏览器朗读 + 本地录音回放，非 AI 语音合成；语音 Provider 为 Mock，转写结果需人工核对，不构成真实 AI 面试结论。
     </p>
 
@@ -147,6 +143,7 @@
       <p class="status-foot" id="report-disclaimer"></p>
     </section>
   </main>
+  </div>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>

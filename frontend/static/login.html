@@ -7,37 +7,92 @@
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body>
-  <header class="site-header">
-    <div class="nav-inner">
-      <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav" id="site-nav"></nav>
-      <div id="nav-user"></div>
-    </div>
+<body class="auth-page">
+  <div class="auth-bg-rings" aria-hidden="true"></div>
+
+  <header class="auth-topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">AI</span>
+      <span class="brand-text">职业发展助手</span>
+    </a>
+    <a class="auth-back-link" href="/">返回首页</a>
   </header>
 
-  <main class="container">
-    <h1 class="page-title">登录</h1>
-    <p class="page-sub">登录后可保存简历与面试记录。登录状态仅在当前标签页有效，关闭后需重新登录。</p>
-    <div class="grid">
-      <section class="card">
-        <h2>账号登录</h2>
-        <form id="login-form" autocomplete="off">
+  <main class="auth-stage">
+    <section class="auth-visual" aria-hidden="true">
+      <div class="auth-scene">
+        <div class="auth-bubble b-1">岗位<br>分析</div>
+        <div class="auth-bubble b-2">技能<br>自评</div>
+        <div class="auth-bubble b-3">AI<br>简历</div>
+        <div class="auth-bubble b-4">模拟<br>面试</div>
+        <div class="auth-bubble b-5">去向<br>探索</div>
+        <div class="auth-bubble b-6">人岗<br>推荐</div>
+        <div class="auth-bubble b-7">成长<br>路线</div>
+
+        <svg class="auth-illustration" viewBox="0 0 260 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="130" cy="192" rx="92" ry="16" fill="rgba(255,255,255,0.22)"/>
+          <rect x="46" y="48" width="168" height="114" rx="14" fill="#FFFFFF" fill-opacity="0.96"/>
+          <rect x="46" y="48" width="168" height="24" rx="14" fill="#EFF6FF"/>
+          <circle cx="62" cy="60" r="3.5" fill="#93C5FD"/>
+          <circle cx="74" cy="60" r="3.5" fill="#BFDBFE"/>
+          <circle cx="86" cy="60" r="3.5" fill="#DBEAFE"/>
+          <rect x="64" y="86" width="54" height="58" rx="8" fill="#EFF6FF"/>
+          <circle cx="91" cy="106" r="11" fill="#3B82F6"/>
+          <path d="M74 134C74 126.268 80.268 120 88 120H94C101.732 120 108 126.268 108 134" fill="#60A5FA"/>
+          <rect x="130" y="88" width="66" height="9" rx="4.5" fill="#2563EB"/>
+          <rect x="130" y="105" width="52" height="7" rx="3.5" fill="#93C5FD"/>
+          <rect x="130" y="120" width="60" height="7" rx="3.5" fill="#CBD5E1"/>
+          <rect x="130" y="135" width="40" height="7" rx="3.5" fill="#CBD5E1"/>
+          <rect x="92" y="162" width="76" height="10" rx="5" fill="#DBEAFE"/>
+          <rect x="74" y="172" width="112" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.9"/>
+        </svg>
+      </div>
+      <h2 class="auth-slogan">成就精彩职业未来</h2>
+      <p class="auth-slogan-sub">为高校师生提供岗位技能分析、A4 简历生成与模拟面试全流程智能辅助</p>
+    </section>
+
+    <section class="auth-card">
+      <div class="auth-card-head">
+        <h1>职业发展助手</h1>
+        <p>为高校人工智能与求职成长提供科技赋能</p>
+      </div>
+
+      <div class="auth-tab-indicator">
+        <span class="auth-tab-title">账号登录</span>
+      </div>
+
+      <form class="auth-form" id="login-form" autocomplete="off">
+        <div class="auth-field">
           <label for="account">账号</label>
-          <input id="account" name="account" type="text" maxlength="64" required>
+          <div class="auth-input-wrap">
+            <input id="account" name="account" type="text" maxlength="64" placeholder="请输入账号" required>
+          </div>
+        </div>
+
+        <div class="auth-field">
           <label for="password">密码</label>
-          <input id="password" name="password" type="password" maxlength="128" required>
-          <button class="primary" type="submit" id="submit-btn">登录</button>
-          <div class="msg" id="msg"></div>
-        </form>
-      </section>
-      <section class="card">
-        <h2>登录后可用</h2>
-        <p class="muted">学生登录后可进行技能自评、生成 A4 简历、模拟面试；教师登录后将进入教师工作台管理岗位、查看推荐看板、批量导入学生并导出数据。没有账号请先<a href="/register.html">注册</a>。</p>
-        <p class="muted">账号或密码错误时服务端返回统一文案，不区分账号是否存在。</p>
-      </section>
-    </div>
+          <div class="auth-input-wrap">
+            <input id="password" name="password" type="password" maxlength="128" placeholder="请输入密码" required>
+            <button type="button" class="pwd-toggle-btn" id="toggle-pwd-btn" aria-label="显示密码"></button>
+          </div>
+        </div>
+
+        <button class="primary auth-submit-btn" type="submit" id="submit-btn">登录</button>
+        <div class="msg" id="msg"></div>
+      </form>
+
+      <div class="auth-card-foot">
+        还没有账号？<a href="/register.html">立即注册 →</a>
+      </div>
+      <p class="auth-card-note">
+        登录状态仅在当前标签页有效，关闭后需重新登录。学生可进行技能自评、AI 简历与模拟面试；教师将自动进入教师工作台。
+      </p>
+    </section>
   </main>
+
+  <footer class="auth-footer">
+    AI 赋能职业发展和面试指导平台 · 高校课程创新实践项目
+  </footer>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
@@ -59,6 +114,12 @@
 
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(false);
+        if (window.CareerUI && window.CareerUI.bindPasswordToggle) {
+          window.CareerUI.bindPasswordToggle(
+            document.getElementById('toggle-pwd-btn'),
+            document.getElementById('password')
+          );
+        }
         if (isExpired) {
           API.showMessage(
             document.getElementById('msg'),

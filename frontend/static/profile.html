@@ -7,14 +7,29 @@
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body>
-  <header class="site-header">
-    <div class="nav-inner">
-      <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav" id="site-nav"></nav>
-      <div id="nav-user"></div>
+<body class="app-shell">
+  <aside class="app-sidebar" id="app-sidebar" aria-label="主导航">
+    <div class="sidebar-head">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">AI</span>
+        <span class="brand-text">职业发展助手</span>
+      </a>
+      <button class="sidebar-collapse-btn" id="sidebar-collapse" type="button" aria-label="折叠侧边栏" title="折叠侧边栏"></button>
     </div>
-  </header>
+    <nav class="site-nav" id="site-nav"></nav>
+    <div class="sidebar-foot" id="sidebar-foot"></div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+  <div class="app-main-wrap">
+    <header class="app-topbar site-header">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="打开菜单"></button>
+        <button class="topbar-expand-btn" id="topbar-expand" type="button" aria-label="展开侧边栏" title="展开侧边栏"></button>
+        <div class="topbar-breadcrumb" id="topbar-breadcrumb"></div>
+      </div>
+      <div id="nav-user"></div>
+    </header>
 
   <main class="container">
     <h1 class="page-title">技能自评</h1>
@@ -78,6 +93,7 @@
       <div class="msg" id="quiz-msg"></div>
     </section>
   </main>
+  </div>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>

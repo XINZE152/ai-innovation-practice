@@ -7,40 +7,96 @@
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body>
-  <header class="site-header">
-    <div class="nav-inner">
-      <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav" id="site-nav"></nav>
-      <div id="nav-user"></div>
-    </div>
+<body class="auth-page">
+  <div class="auth-bg-rings" aria-hidden="true"></div>
+
+  <header class="auth-topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">AI</span>
+      <span class="brand-text">职业发展助手</span>
+    </a>
+    <a class="auth-back-link" href="/">返回首页</a>
   </header>
 
-  <main class="container">
-    <h1 class="page-title">注册</h1>
-    <p class="page-sub">填写基本信息即可创建账号。注册成功后请前往登录页。</p>
-    <div class="grid">
-      <section class="card">
-        <h2>创建账号</h2>
-        <form id="register-form" autocomplete="off">
-          <label for="account">账号</label>
-          <input id="account" name="account" type="text" maxlength="64" required>
-          <label for="password">密码（至少 8 位，含字母与数字）</label>
-          <input id="password" name="password" type="password" maxlength="128" required>
-          <label for="display_name">显示名称</label>
-          <input id="display_name" name="display_name" type="text" maxlength="32" required>
-          <label for="role">角色</label>
-          <select id="role" name="role">
-            <option value="student">学生</option>
-            <option value="alumnus">校友</option>
-            <option value="teacher">教师（需邀请码）</option>
-          </select>
-          <div id="invite-code-wrap" hidden>
-            <label for="invite_code">教师注册邀请码</label>
-            <input id="invite_code" name="invite_code" type="text" maxlength="64" placeholder="请联系课程负责人获取教师邀请码">
+  <main class="auth-stage">
+    <section class="auth-visual" aria-hidden="true">
+      <div class="auth-scene">
+        <div class="auth-bubble b-1">岗位<br>分析</div>
+        <div class="auth-bubble b-2">技能<br>自评</div>
+        <div class="auth-bubble b-3">AI<br>简历</div>
+        <div class="auth-bubble b-4">模拟<br>面试</div>
+        <div class="auth-bubble b-5">去向<br>探索</div>
+        <div class="auth-bubble b-6">人岗<br>推荐</div>
+        <div class="auth-bubble b-7">成长<br>路线</div>
+
+        <svg class="auth-illustration" viewBox="0 0 260 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="130" cy="192" rx="92" ry="16" fill="rgba(255,255,255,0.22)"/>
+          <rect x="46" y="48" width="168" height="114" rx="14" fill="#FFFFFF" fill-opacity="0.96"/>
+          <rect x="46" y="48" width="168" height="24" rx="14" fill="#EFF6FF"/>
+          <circle cx="62" cy="60" r="3.5" fill="#93C5FD"/>
+          <circle cx="74" cy="60" r="3.5" fill="#BFDBFE"/>
+          <circle cx="86" cy="60" r="3.5" fill="#DBEAFE"/>
+          <rect x="64" y="86" width="54" height="58" rx="8" fill="#EFF6FF"/>
+          <circle cx="91" cy="106" r="11" fill="#3B82F6"/>
+          <path d="M74 134C74 126.268 80.268 120 88 120H94C101.732 120 108 126.268 108 134" fill="#60A5FA"/>
+          <rect x="130" y="88" width="66" height="9" rx="4.5" fill="#2563EB"/>
+          <rect x="130" y="105" width="52" height="7" rx="3.5" fill="#93C5FD"/>
+          <rect x="130" y="120" width="60" height="7" rx="3.5" fill="#CBD5E1"/>
+          <rect x="130" y="135" width="40" height="7" rx="3.5" fill="#CBD5E1"/>
+          <rect x="92" y="162" width="76" height="10" rx="5" fill="#DBEAFE"/>
+          <rect x="74" y="172" width="112" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.9"/>
+        </svg>
+      </div>
+      <h2 class="auth-slogan">开启你的职业成长</h2>
+      <p class="auth-slogan-sub">一次注册即可使用技能自评、AI 单页简历与语音模拟面试完整流程</p>
+    </section>
+
+    <section class="auth-card">
+      <div class="auth-card-head">
+        <h1>创建账号</h1>
+        <p>填写基本信息即可加入职业发展助手</p>
+      </div>
+
+      <div class="auth-tab-indicator">
+        <span class="auth-tab-title">账号注册</span>
+      </div>
+
+      <form class="auth-form" id="register-form" autocomplete="off">
+        <div class="auth-grid-2">
+          <div class="auth-field">
+            <label for="account">账号</label>
+            <div class="auth-input-wrap">
+              <input id="account" name="account" type="text" maxlength="64" placeholder="英文/数字/下划线" required>
+            </div>
           </div>
-          <div id="grade-wrap">
-            <label for="grade">年级（学生可选，用于低年级引导）</label>
+          <div class="auth-field">
+            <label for="display_name">显示名称</label>
+            <div class="auth-input-wrap">
+              <input id="display_name" name="display_name" type="text" maxlength="32" placeholder="姓名或昵称" required>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label for="password">密码（至少 8 位，含字母与数字）</label>
+          <div class="auth-input-wrap">
+            <input id="password" name="password" type="password" maxlength="128" placeholder="请输入密码" required>
+            <button type="button" class="pwd-toggle-btn" id="toggle-pwd-btn" aria-label="显示密码"></button>
+          </div>
+        </div>
+
+        <div class="auth-grid-2">
+          <div class="auth-field">
+            <label for="role">角色</label>
+            <select id="role" name="role">
+              <option value="student">学生</option>
+              <option value="alumnus">校友</option>
+              <option value="teacher">教师（需邀请码）</option>
+            </select>
+          </div>
+
+          <div class="auth-field" id="grade-wrap">
+            <label for="grade">年级（学生可选）</label>
             <select id="grade" name="grade">
               <option value="">暂不填写</option>
               <option value="大一">大一</option>
@@ -50,19 +106,38 @@
               <option value="研究生">研究生</option>
             </select>
           </div>
+        </div>
+
+        <div class="auth-field" id="invite-code-wrap" hidden>
+          <label for="invite_code">教师注册邀请码</label>
+          <div class="auth-input-wrap">
+            <input id="invite_code" name="invite_code" type="text" maxlength="64" placeholder="请联系课程负责人获取教师邀请码">
+          </div>
+        </div>
+
+        <div class="auth-field">
           <label for="email">邮箱（可选）</label>
-          <input id="email" name="email" type="email" maxlength="128">
-          <button class="primary" type="submit" id="submit-btn">注册</button>
-          <div class="msg" id="msg"></div>
-        </form>
-      </section>
-      <section class="card">
-        <h2>说明</h2>
-        <p class="muted">账号与显示名称将用于简历与推荐。学生与校友可直接注册；教师账号涉及全班学情查看与数据导出，需凭教师邀请码注册或由管理员预置。</p>
-        <p class="muted">已有账号？<a href="/login.html">前往登录</a></p>
-      </section>
-    </div>
+          <div class="auth-input-wrap">
+            <input id="email" name="email" type="email" maxlength="128" placeholder="name@example.com">
+          </div>
+        </div>
+
+        <button class="primary auth-submit-btn" type="submit" id="submit-btn">注册</button>
+        <div class="msg" id="msg"></div>
+      </form>
+
+      <div class="auth-card-foot">
+        已有账号？<a href="/login.html">前往登录 →</a>
+      </div>
+      <p class="auth-card-note">
+        学生与校友可直接注册；教师账号涉及推荐看板与批量导出，需凭教师邀请码注册。
+      </p>
+    </section>
   </main>
+
+  <footer class="auth-footer">
+    AI 赋能职业发展和面试指导平台 · 高校课程创新实践项目
+  </footer>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
@@ -96,6 +171,12 @@
 
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(false);
+        if (window.CareerUI && window.CareerUI.bindPasswordToggle) {
+          window.CareerUI.bindPasswordToggle(
+            document.getElementById('toggle-pwd-btn'),
+            document.getElementById('password')
+          );
+        }
         syncRoleFields();
         document.getElementById('role').addEventListener('change', syncRoleFields);
       });

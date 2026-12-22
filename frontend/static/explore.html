@@ -6,28 +6,30 @@
   <title>去向探索 - 职业发展助手</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
-  <style>
-    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
-    .filter-btn { padding: 6px 14px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; cursor: pointer; font-size: 14px; }
-    .filter-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
-    .dest-bar-wrap { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 6px 0 10px; }
-    .dest-bar { height: 100%; background: #2563eb; border-radius: 999px; }
-    .dest-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    @media (max-width: 720px) { .dest-grid { grid-template-columns: 1fr; } }
-    .bm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    @media (max-width: 900px) { .bm-grid { grid-template-columns: 1fr; } }
-    .step-row { border-left: 3px solid #2563eb; padding: 4px 10px; margin: 6px 0; background: #f8fafc; border-radius: 4px; font-size: 14px; }
-    .cta-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  </style>
 </head>
-<body>
-  <header class="site-header">
-    <div class="nav-inner">
-      <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav" id="site-nav"></nav>
-      <div id="nav-user"></div>
+<body class="app-shell">
+  <aside class="app-sidebar" id="app-sidebar" aria-label="主导航">
+    <div class="sidebar-head">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">AI</span>
+        <span class="brand-text">职业发展助手</span>
+      </a>
+      <button class="sidebar-collapse-btn" id="sidebar-collapse" type="button" aria-label="折叠侧边栏" title="折叠侧边栏"></button>
     </div>
-  </header>
+    <nav class="site-nav" id="site-nav"></nav>
+    <div class="sidebar-foot" id="sidebar-foot"></div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+  <div class="app-main-wrap">
+    <header class="app-topbar site-header">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="打开菜单"></button>
+        <button class="topbar-expand-btn" id="topbar-expand" type="button" aria-label="展开侧边栏" title="展开侧边栏"></button>
+        <div class="topbar-breadcrumb" id="topbar-breadcrumb"></div>
+      </div>
+      <div id="nav-user"></div>
+    </header>
 
   <main class="container">
     <div class="status-head">
@@ -35,7 +37,7 @@
       <span class="status-badge">内置示例 / 非实时统计</span>
     </div>
     <p class="page-sub">还没到找工作阶段、暂时没有项目经历？按年级看看专业常见去向与学长学姐的成长节点。</p>
-    <p class="notice" id="explore-notice" style="border:1px solid #dce2ea;border-radius:6px;padding:8px 10px;background:#fff">
+    <p class="notice-box" id="explore-notice">
       内置示例数据 / 非实时就业统计，仅供参考，不构成真实录取或薪资承诺。
     </p>
 
@@ -64,6 +66,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>

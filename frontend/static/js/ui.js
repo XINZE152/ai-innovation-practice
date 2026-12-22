@@ -1,14 +1,17 @@
-/* 极简 UI 工具（CODE-REVIEW-01 批次 2 #8 / #9）
+/* 极简 UI 工具（CODE-REVIEW-01 / UI-REFACTOR-01）
  * 依赖：无（可单独加载）。零构建、无外部库。
- * - setLoading(btn, bool)：给按钮插入 / 移除纯 CSS 转圈元素，**保留按钮原有文案**，
- *   同时维护 disabled 状态。所有 DOM 操作只用 createElement / textContent，不解析 HTML。
- * - attachCounter(textarea, min, max)：在 textarea 右下角显示「当前字数 / 上限」，
- *   未达下限时给出行内提示；不改动 textarea 的 id / name / maxlength / 值。
+ * - setLoading(btn, bool)：给按钮插入 / 移除纯 CSS 转圈元素，保留原有文案。
+ * - attachCounter(textarea, min, max)：字数统计。
+ * - renderStepper(container, activeKey)：学生求职一条龙步骤条。
+ * - bindPasswordToggle(btn, input)：密码显隐切换（纯 SVG createElementNS）。
+ * - bindDrawerToggle(btn, panel)：工作台折叠面板开关。
+ * 所有 DOM 操作只用 createElement / createElementNS / textContent，不写 localStorage。
  */
 (function (global) {
   'use strict';
 
   var SPINNER_MARK = 'spinner';
+  var SVG_NS = 'http://www.w3.org/2000/svg';
 
   function setLoading(btn, busy) {
     if (!btn) { return; }
@@ -55,6 +58,62 @@
 
     textarea.addEventListener('input', update);
     update();
+  }
+
+  function buildEyeSvg(visible) {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    var paths = visible
+      ? ['M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z']
+      : ['M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94',
+         'M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19',
+         'M1 1l22 22'];
+    paths.forEach(function (d) {
+      var p = document.createElementNS(SVG_NS, 'path');
+      p.setAttribute('d', d);
+      svg.appendChild(p);
+    });
+    return svg;
+  }
+
+  function bindPasswordToggle(btn, input) {
+    if (!btn || !input) { return; }
+    function sync() {
+      var isText = input.type === 'text';
+      btn.textContent = '';
+      btn.appendChild(buildEyeSvg(isText));
+      btn.setAttribute('aria-label', isText ? '隐藏密码' : '显示密码');
+      btn.title = isText ? '隐藏密码' : '显示密码';
+    }
+    btn.addEventListener('click', function () {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      sync();
+    });
+    sync();
+  }
+
+  function bindDrawerToggle(btn, panel) {
+    if (!btn || !panel) { return; }
+    btn.addEventListener('click', function () {
+      var isHidden = panel.hasAttribute('hidden');
+      if (isHidden) {
+        panel.removeAttribute('hidden');
+        btn.classList.add('is-open');
+        btn.setAttribute('aria-expanded', 'true');
+      } else {
+        panel.setAttribute('hidden', '');
+        btn.classList.remove('is-open');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    });
   }
 
   var RECENT_RESUMES_KEY = 'career_recent_resumes';
@@ -130,6 +189,8 @@
   global.CareerUI = {
     setLoading: setLoading,
     attachCounter: attachCounter,
+    bindPasswordToggle: bindPasswordToggle,
+    bindDrawerToggle: bindDrawerToggle,
     renderStepper: renderStepper,
     saveRecentResume: saveRecentResume,
     getRecentResumes: getRecentResumes,

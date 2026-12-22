@@ -1,0 +1,519 @@
+/* 全局左侧边栏布局框架（UI-REFACTOR-01）
+ * 极简纯白浅色侧边栏 + 精简顶栏 + 响应式移动端抽屉 + 打印态隐藏。
+ */
+
+body.app-shell {
+  min-height: 100vh;
+  background: var(--color-bg-page);
+}
+
+/* ---------- 左侧边栏 ---------- */
+.app-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--sidebar-width);
+  background: var(--color-surface);
+  border-right: var(--border-width) solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  z-index: var(--z-sidebar);
+  transition: width var(--duration-base) var(--ease-default),
+              transform var(--duration-base) var(--ease-default);
+}
+
+.sidebar-head {
+  height: var(--topbar-height);
+  padding: 0 var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+  flex-shrink: 0;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-primary);
+  font-weight: 700;
+  font-size: 15.5px;
+  letter-spacing: 0.2px;
+  text-decoration: none;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.brand:hover {
+  color: var(--color-primary);
+}
+
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--auth-bg-start), var(--auth-bg-end));
+  color: var(--color-primary-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.26);
+}
+
+.brand-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-collapse-btn,
+.mobile-menu-btn {
+  width: 32px;
+  height: 32px;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color var(--duration-fast) var(--ease-default),
+              color var(--duration-fast) var(--ease-default),
+              border-color var(--duration-fast) var(--ease-default);
+}
+
+.sidebar-collapse-btn:hover,
+.mobile-menu-btn:hover {
+  background: var(--color-bg-muted);
+  color: var(--color-text-primary);
+}
+
+.mobile-menu-btn {
+  display: none;
+}
+
+/* 菜单列表 */
+.site-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.site-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background-color var(--duration-fast) var(--ease-default),
+              color var(--duration-fast) var(--ease-default);
+}
+
+.site-nav a .nav-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.site-nav a .nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.site-nav a:hover {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+}
+
+.site-nav a.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.sidebar-foot {
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 桌面端折叠态 ---------- */
+body.sidebar-collapsed .app-sidebar {
+  width: var(--sidebar-collapsed-width);
+}
+
+body.sidebar-collapsed .sidebar-head {
+  padding: 0;
+  justify-content: center;
+}
+
+body.sidebar-collapsed .brand-text,
+body.sidebar-collapsed .site-nav .nav-label,
+body.sidebar-collapsed .sidebar-foot {
+  display: none;
+}
+
+body.sidebar-collapsed .sidebar-collapse-btn {
+  display: none;
+}
+
+body.sidebar-collapsed .site-nav {
+  padding: var(--space-3) var(--space-2);
+  align-items: center;
+}
+
+body.sidebar-collapsed .site-nav a {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  justify-content: center;
+}
+
+body.sidebar-collapsed .app-main-wrap {
+  margin-left: var(--sidebar-collapsed-width);
+}
+
+/* ---------- 右侧主框架（顶栏 + 内容区） ---------- */
+.app-main-wrap {
+  margin-left: var(--sidebar-width);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left var(--duration-base) var(--ease-default);
+}
+
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+  height: var(--topbar-height);
+  padding: 0 var(--space-6);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: var(--border-width) solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.topbar-expand-btn {
+  display: none;
+  width: 32px;
+  height: 32px;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.topbar-expand-btn:hover {
+  background: var(--color-bg-subtle);
+  color: var(--color-primary);
+  border-color: var(--color-primary-border);
+}
+
+body.sidebar-collapsed .topbar-expand-btn {
+  display: inline-flex;
+}
+
+.topbar-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-breadcrumb .crumb-sep {
+  color: var(--color-border-strong);
+}
+
+.topbar-breadcrumb .crumb-current {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+/* 顶栏右侧用户信息 */
+#nav-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+
+.nav-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  border: var(--border-width) solid var(--color-primary-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.nav-name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.nav-logout-btn {
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-xs);
+  padding: 4px 10px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-default);
+}
+
+.nav-logout-btn:hover {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.nav-guest-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  transition: background-color var(--duration-fast) var(--ease-default);
+}
+
+.nav-guest-link:hover {
+  background: var(--color-primary-hover);
+  color: var(--color-primary-ink);
+}
+
+/* ---------- 主内容容器与栅格 ---------- */
+.container {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) var(--space-12);
+}
+
+body.page-wide .container {
+  max-width: 100%;
+  padding: var(--space-4) var(--space-5) var(--space-8);
+}
+
+.page-header {
+  margin-bottom: var(--space-5);
+}
+
+.page-title {
+  font-size: var(--text-h1);
+  line-height: var(--leading-tight);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-1);
+}
+
+.page-sub {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  margin: 0 0 var(--space-5);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+}
+
+@media (min-width: 820px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid .span-2 {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 移动端遮罩 */
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(2px);
+  z-index: var(--z-backdrop);
+}
+
+.sidebar-backdrop[hidden] {
+  display: none;
+}
+
+/* ---------- 响应式断点（平板与手机） ---------- */
+@media (max-width: 1023px) {
+  .app-sidebar {
+    width: var(--sidebar-width);
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-modal);
+  }
+
+  body.sidebar-mobile-open .app-sidebar {
+    transform: translateX(0);
+  }
+
+  body.sidebar-collapsed .app-sidebar {
+    width: var(--sidebar-width);
+  }
+
+  body.sidebar-collapsed .brand-text,
+  body.sidebar-collapsed .site-nav .nav-label,
+  body.sidebar-collapsed .sidebar-foot {
+    display: inline;
+  }
+
+  body.sidebar-collapsed .site-nav a {
+    width: auto;
+    height: auto;
+    padding: 9px 12px;
+    justify-content: flex-start;
+  }
+
+  .app-main-wrap,
+  body.sidebar-collapsed .app-main-wrap {
+    margin-left: 0;
+  }
+
+  .sidebar-collapse-btn,
+  .topbar-expand-btn,
+  body.sidebar-collapsed .topbar-expand-btn {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .app-topbar {
+    padding: 0 var(--space-4);
+  }
+
+  .container {
+    padding: var(--space-4) var(--space-4) var(--space-10);
+  }
+}
+
+@media (max-width: 600px) {
+  .page-title {
+    font-size: 20px;
+  }
+  .nav-name {
+    max-width: 110px;
+  }
+  .topbar-breadcrumb .crumb-root,
+  .topbar-breadcrumb .crumb-sep {
+    display: none;
+  }
+}
+
+/* ---------- 打印态（教师一页纸能力缺口简报） ---------- */
+@media print {
+  body {
+    background: #fff !important;
+  }
+  .app-sidebar,
+  .app-topbar,
+  .sidebar-backdrop,
+  .site-header,
+  .stepper,
+  .tab-bar,
+  #board-brief-print,
+  #msg,
+  #user-list,
+  #board-msg,
+  #board-download-msg,
+  #board-preview-msg,
+  #board-query,
+  #board-download,
+  #board-preview,
+  #board-copy-pitch,
+  #board-job,
+  #board-student,
+  #board-list,
+  #board-algo,
+  #board-frame,
+  #teacher-import,
+  .no-print {
+    display: none !important;
+  }
+  .app-main-wrap {
+    margin-left: 0 !important;
+  }
+  #teacher-board,
+  #brief-card {
+    display: block !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .container {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+}

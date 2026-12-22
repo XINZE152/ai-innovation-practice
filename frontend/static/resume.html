@@ -6,202 +6,250 @@
   <title>AI 简历 - 职业发展助手</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
-  <style>
-    .rb-layout { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-    .rb-modules, .rb-editor, .rb-preview { background: var(--card); border: 1px solid var(--border); border-radius: var(--border-radius-lg); padding: 14px; }
-    .rb-modules { position: sticky; top: 14px; }
-    .rb-modules h2, .rb-editor h2 { font-size: 14px; margin: 0 0 10px; }
-    .rb-module-btn { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--muted-foreground);
-      padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; margin-bottom: 2px; }
-    .rb-module-btn:hover, .rb-module-btn.active { background: var(--secondary); color: var(--foreground); }
-    .rb-panel { padding: 10px 0 14px; border-bottom: 1px solid var(--border); }
-    .rb-panel:last-child { border-bottom: 0; }
-    .rb-panel h3 { font-size: 13px; margin: 0 0 8px; }
-    .rb-theme-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
-    .rb-theme-btn { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-    .rb-theme-btn.active { border-color: var(--foreground); }
-    .rb-photo { width: 72px; height: 92px; object-fit: cover; border: 1px solid var(--border); border-radius: 6px; display: block; margin-top: 8px; }
-    .rb-preview { position: sticky; top: 14px; }
-    .rb-preview iframe { width: 100%; height: 70vh; min-height: 420px; border: 1px solid var(--border); border-radius: 8px; background: #fff; margin-top: 10px; }
-    .rb-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
-    @media (max-width: 980px) { .rb-layout { grid-template-columns: 1fr; } .rb-modules, .rb-preview { position: static; } }
-  </style>
 </head>
-<body>
-  <header class="site-header">
-    <div class="nav-inner">
-      <a class="brand" href="/">职业发展助手</a>
-      <nav class="site-nav" id="site-nav"></nav>
+<body class="app-shell page-wide">
+  <aside class="app-sidebar" id="app-sidebar" aria-label="主导航">
+    <div class="sidebar-head">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">AI</span>
+        <span class="brand-text">职业发展助手</span>
+      </a>
+      <button class="sidebar-collapse-btn" id="sidebar-collapse" type="button" aria-label="折叠侧边栏" title="折叠侧边栏"></button>
+    </div>
+    <nav class="site-nav" id="site-nav"></nav>
+    <div class="sidebar-foot" id="sidebar-foot"></div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+  <div class="app-main-wrap">
+    <header class="app-topbar site-header">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="打开菜单"></button>
+        <button class="topbar-expand-btn" id="topbar-expand" type="button" aria-label="展开侧边栏" title="展开侧边栏"></button>
+        <div class="topbar-breadcrumb" id="topbar-breadcrumb"></div>
+      </div>
       <div id="nav-user"></div>
-    </div>
-  </header>
+    </header>
 
-  <main class="container">
-    <h1 class="page-title">AI 简历（A4 单页）</h1>
-    <p class="page-sub">支持导入已有简历一键回填，编辑后预览并导出 A4 单页 PDF。</p>
-    <div id="student-stepper"></div>
-    <div id="interview-tips-banner" class="tips-banner" hidden>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <strong>来自最近模拟面试的改进建议：</strong>
-        <button class="link-btn" type="button" id="tips-clear-btn">清空提醒</button>
+    <main class="container">
+      <div class="page-header">
+        <h1 class="page-title">AI 简历工作台（A4 单页）</h1>
+        <p class="page-sub">左栏模块化编辑，右栏 A4 纸张实时预览；支持一键导入已有简历、JD 逐项体检与高清 PDF 导出。</p>
       </div>
-      <ul id="interview-tips-list"></ul>
-    </div>
+      <div id="student-stepper"></div>
 
-    <section class="import-box" id="rb-import">
-      <div class="status-head" style="margin-bottom:6px">
-        <strong style="font-size:14.5px">导入已有简历一键回填（冷启动加速）</strong>
-        <span class="status-badge">纯本地解析 / 不上传原文</span>
+      <div id="interview-tips-banner" class="tips-banner" hidden>
+        <div class="status-head" style="margin-bottom:4px">
+          <strong>来自最近模拟面试的改进建议：</strong>
+          <button class="link-btn" type="button" id="tips-clear-btn">清空提醒</button>
+        </div>
+        <ul id="interview-tips-list"></ul>
       </div>
-      <p class="muted" style="margin:0 0 8px">支持上传 <code>.txt</code> / <code>.md</code> / <code>.json</code> 文件，或直接从 Word / PDF 中复制全文粘贴到下方，点击解析自动提取姓名、电话、邮箱、教育、技能、项目与实习经历。</p>
-      <div class="row" style="margin-bottom:8px;align-items:center">
-        <input id="import-resume-file" type="file" accept=".txt,.md,.json" style="width:auto">
-        <select id="recent-resume-select" aria-label="快速切换最近保存的简历">
-          <option value="">快速切换最近保存的简历…</option>
-        </select>
+
+      <!-- 顶部工作台工具栏 -->
+      <div class="rb-toolbar">
+        <div class="rb-toolbar-left">
+          <select id="recent-resume-select" aria-label="快速切换最近保存的简历">
+            <option value="">快速切换最近保存的简历…</option>
+          </select>
+          <button class="ghost" type="button" id="toggle-import-btn" aria-expanded="false">导入已有简历</button>
+          <button class="ghost" type="button" id="toggle-jd-check-btn" aria-expanded="false">JD 逐项体检</button>
+        </div>
+        <div class="rb-toolbar-right">
+          <button class="ghost" type="button" id="preview-btn">刷新预览</button>
+          <button class="ghost" type="button" id="pdf-btn">导出 PDF</button>
+          <button class="ghost" type="button" id="goto-interview-btn">去模拟面试</button>
+          <button class="primary" type="button" id="toolbar-save-btn">保存简历</button>
+        </div>
       </div>
-      <textarea id="import-resume-raw" rows="4" placeholder="粘贴已有简历全文，例如：&#10;张三 | 13800000000 | zhangsan@example.com&#10;教育经历：中国计量大学 人工智能 本科 2023-2027&#10;专业技能：Python、FastAPI、SQL、Git&#10;项目经历：校园问答助手（2026.03-2026.06）负责后端接口开发…"></textarea>
-      <label style="margin:8px 0;display:flex;align-items:center;gap:6px">
-        <input id="import-sync-skills" type="checkbox" checked style="width:auto">
-        回填简历的同时，将提取的技能标签同步保存到「技能自评」
-      </label>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
-        <button class="ghost" type="button" id="import-resume-parse">解析并预览</button>
-        <button class="primary" type="button" id="import-resume-apply" style="margin-top:0" disabled>一键回填到表单</button>
-      </div>
-      <div class="msg" id="import-resume-msg"></div>
-      <div id="import-resume-preview" class="muted" style="margin-top:6px"></div>
-    </section>
 
-    <form id="resume-form" autocomplete="off">
-      <div class="rb-layout">
-        <aside class="rb-modules">
-          <h2>简历模块</h2>
-          <button class="rb-module-btn" type="button" data-target="rb-basic">基本信息</button>
-          <button class="rb-module-btn" type="button" data-target="rb-intro">个人简介</button>
-          <button class="rb-module-btn" type="button" data-target="rb-edu">教育经历</button>
-          <button class="rb-module-btn" type="button" data-target="rb-intern">实习经历</button>
-          <button class="rb-module-btn" type="button" data-target="rb-project">项目经历</button>
-          <button class="rb-module-btn" type="button" data-target="rb-skill">专业技能</button>
-          <button class="rb-module-btn" type="button" data-target="rb-review">自我评价</button>
-          <button class="rb-module-btn" type="button" data-target="rb-theme">主题设置</button>
-          <p class="muted" style="margin-top:10px;font-size:12px">点击模块定位到右侧编辑区；所有内容均可编辑。</p>
-        </aside>
+      <!-- 折叠抽屉 1：导入已有简历一键回填 -->
+      <section class="rb-drawer-panel import-box" id="rb-import" hidden>
+        <div class="status-head">
+          <strong>导入已有简历一键回填（冷启动加速）</strong>
+          <span class="status-badge">纯本地解析 / 不上传原文</span>
+        </div>
+        <p class="muted" style="margin:0 0 10px">支持上传 <code>.txt</code> / <code>.md</code> / <code>.json</code> 文件，或直接从 Word / PDF 中复制全文粘贴到下方，点击解析自动提取姓名、电话、邮箱、教育、技能、项目与实习经历。</p>
+        <div class="row" style="margin-bottom:10px;align-items:center">
+          <input id="import-resume-file" type="file" accept=".txt,.md,.json" style="width:auto">
+        </div>
+        <textarea id="import-resume-raw" rows="4" placeholder="粘贴已有简历全文，例如：&#10;张三 | 13800000000 | zhangsan@example.com&#10;教育经历：中国计量大学 人工智能 本科 2023-2027&#10;专业技能：Python、FastAPI、SQL、Git&#10;项目经历：校园问答助手（2026.03-2026.06）负责后端接口开发…"></textarea>
+        <label style="margin:10px 0;display:flex;align-items:center;gap:8px">
+          <input id="import-sync-skills" type="checkbox" checked>
+          回填简历的同时，将提取的技能标签同步保存到「技能自评」
+        </label>
+        <div class="cta-row">
+          <button class="ghost" type="button" id="import-resume-parse">解析并预览</button>
+          <button class="primary" type="button" id="import-resume-apply" style="margin-top:0" disabled>一键回填到表单</button>
+        </div>
+        <div class="msg" id="import-resume-msg"></div>
+        <div id="import-resume-preview" class="muted" style="margin-top:8px"></div>
+      </section>
 
-        <section class="rb-editor">
-          <div class="rb-panel" id="rb-basic">
-            <h3>基本信息</h3>
-            <label for="resume-id">已有简历（可选，用于载入 / 编辑）</label>
-            <div class="row">
-              <input id="resume-id" type="text" maxlength="32" placeholder="可留空，新建时自动生成">
-              <button class="ghost" type="button" id="load-btn">载入</button>
+      <!-- 折叠抽屉 2：简历 × 目标 JD 逐项体检 -->
+      <section class="rb-drawer-panel" id="jd-check-card" hidden>
+        <div class="status-head">
+          <h3>简历 × 目标 JD 逐项体检</h3>
+          <span class="status-badge">规则检测 / 需人工核对</span>
+        </div>
+        <textarea id="jd-check-input" rows="3" placeholder="粘贴目标岗位 JD，一键检查关键词命中率、缺失技能、量化指标与弱动词"></textarea>
+        <div class="cta-row">
+          <button class="ghost" type="button" id="jd-check-btn">开始逐项体检</button>
+        </div>
+        <div class="msg" id="jd-check-msg"></div>
+        <div id="jd-check-result" style="font-size:13px;margin-top:8px"></div>
+      </section>
+
+      <form id="resume-form" autocomplete="off">
+        <div class="rb-workbench">
+          <!-- 左栏：紧凑模块定位条 + 卡片式编辑表单 -->
+          <div class="rb-editor-col">
+            <nav class="rb-module-tabs" aria-label="简历模块快速定位">
+              <button class="rb-module-btn active" type="button" data-target="rb-basic">基本信息</button>
+              <button class="rb-module-btn" type="button" data-target="rb-intro">个人简介</button>
+              <button class="rb-module-btn" type="button" data-target="rb-edu">教育经历</button>
+              <button class="rb-module-btn" type="button" data-target="rb-intern">实习经历</button>
+              <button class="rb-module-btn" type="button" data-target="rb-project">项目经历</button>
+              <button class="rb-module-btn" type="button" data-target="rb-skill">专业技能</button>
+              <button class="rb-module-btn" type="button" data-target="rb-review">自我评价</button>
+              <button class="rb-module-btn" type="button" data-target="rb-theme">主题设置</button>
+            </nav>
+
+            <section class="rb-editor">
+              <div class="rb-panel" id="rb-basic">
+                <div class="rb-panel-head">
+                  <h3>基本信息</h3>
+                  <span class="muted">姓名、联系方式与头像</span>
+                </div>
+                <label for="resume-id">已有简历 ID（可选，用于载入 / 编辑）</label>
+                <div class="row">
+                  <input id="resume-id" type="text" maxlength="32" placeholder="可留空，新建时自动生成">
+                  <button class="ghost" type="button" id="load-btn" style="flex:0 0 auto">载入</button>
+                </div>
+                <div class="row">
+                  <div>
+                    <label for="name">姓名</label>
+                    <input id="name" type="text" maxlength="40" placeholder="例如 张新洋">
+                  </div>
+                  <div>
+                    <label for="title">简历标题</label>
+                    <input id="title" type="text" maxlength="80" placeholder="例如 张三 - AI 算法实习生">
+                  </div>
+                </div>
+                <div class="row">
+                  <div>
+                    <label for="phone">电话</label>
+                    <input id="phone" type="text" maxlength="40" placeholder="例如 13800000000">
+                  </div>
+                  <div>
+                    <label for="email">邮箱</label>
+                    <input id="email" type="text" maxlength="120" placeholder="例如 name@example.com">
+                  </div>
+                </div>
+                <label for="github">GitHub / 个人主页</label>
+                <input id="github" type="text" maxlength="200" placeholder="例如 https://github.com/username">
+                <label for="photo-file">头像（可选，PNG / JPG / WebP，≤2MB）</label>
+                <input id="photo-file" type="file" accept="image/png,image/jpeg,image/webp">
+                <img id="photo-preview" class="rb-photo" alt="头像预览" hidden>
+                <button class="link-btn" type="button" id="photo-clear" hidden>移除头像</button>
+              </div>
+
+              <div class="rb-panel" id="rb-intro">
+                <div class="rb-panel-head">
+                  <h3>个人简介</h3>
+                  <span class="muted">突出方向与代表成果</span>
+                </div>
+                <label for="summary">简介内容</label>
+                <textarea id="summary" maxlength="400" placeholder="一句话说明专业背景、方向与代表成果"></textarea>
+              </div>
+
+              <div class="rb-panel" id="rb-edu">
+                <div class="rb-panel-head">
+                  <h3>教育经历</h3>
+                  <button class="ghost" type="button" id="add-edu-btn">新增结构化教育</button>
+                </div>
+                <label for="education">教育经历（文字版，兼容旧简历）</label>
+                <input id="education" type="text" maxlength="120" placeholder="例如 中国计量大学 人工智能 本科 2023-2027">
+                <div id="edu-list"></div>
+              </div>
+
+              <div class="rb-panel" id="rb-intern">
+                <div class="rb-panel-head">
+                  <h3>实习经历</h3>
+                  <button class="ghost" type="button" id="add-intern-btn">新增实习</button>
+                </div>
+                <div id="intern-list"></div>
+              </div>
+
+              <div class="rb-panel" id="rb-project">
+                <div class="rb-panel-head">
+                  <h3>项目经历</h3>
+                  <button class="ghost" type="button" id="add-project-btn">新增项目</button>
+                </div>
+                <div id="project-list"></div>
+              </div>
+
+              <div class="rb-panel" id="rb-skill">
+                <div class="rb-panel-head">
+                  <h3>专业技能</h3>
+                  <span class="muted">建议按熟练度排序</span>
+                </div>
+                <label for="skill-input">技能标签（逐个添加）</label>
+                <div class="row">
+                  <input id="skill-input" type="text" maxlength="64" placeholder="例如 Python">
+                  <button class="ghost" type="button" id="add-skill-btn" style="flex:0 0 auto">加入技能</button>
+                </div>
+                <ul class="list" id="skill-list"></ul>
+              </div>
+
+              <div class="rb-panel" id="rb-review">
+                <div class="rb-panel-head">
+                  <h3>自我评价</h3>
+                </div>
+                <label for="self_review">自评内容</label>
+                <textarea id="self_review" maxlength="600" placeholder="例如 学习能力强，具备良好的团队协作与文档习惯"></textarea>
+              </div>
+
+              <div class="rb-panel" id="rb-theme">
+                <div class="rb-panel-head">
+                  <h3>主题设置</h3>
+                  <span class="muted">同时影响预览与 PDF 导出</span>
+                </div>
+                <div class="rb-theme-swatches" id="theme-swatches"></div>
+              </div>
+
+              <div class="rb-save-bar">
+                <button class="primary" type="submit" id="save-btn" style="margin-top:0">保存简历</button>
+                <div class="msg" id="msg"></div>
+              </div>
+            </section>
+          </div>
+
+          <!-- 右栏：魔方风格 A4 纸张实时预览画布 -->
+          <section class="rb-preview" aria-label="A4 实时预览">
+            <div class="rb-preview-bar">
+              <h2 class="rb-preview-title">A4 纸张实时预览</h2>
+              <div class="rb-density-group" id="density-bar">
+                <button type="button" data-density="compact">紧凑</button>
+                <button type="button" data-density="normal" class="active">标准</button>
+                <button type="button" data-density="relaxed">舒展</button>
+              </div>
             </div>
-            <label for="name">姓名</label>
-            <input id="name" type="text" maxlength="40" placeholder="例如 张新洋">
-            <label for="title">简历标题</label>
-            <input id="title" type="text" maxlength="80" placeholder="例如 张三 - AI 算法实习生">
-            <div class="row">
-              <div style="flex:1"><label for="phone">电话</label><input id="phone" type="text" maxlength="40" placeholder="例如 13800000000"></div>
-              <div style="flex:1"><label for="email">邮箱</label><input id="email" type="text" maxlength="120" placeholder="例如 name@example.com"></div>
+            <div class="rb-canvas-stage">
+              <div class="msg" id="pdf-result" style="width:100%;max-width:720px;margin-top:0"></div>
+              <div class="rb-a4-paper">
+                <iframe id="resume-preview" title="简历预览"></iframe>
+              </div>
+              <div class="rb-preview-foot">
+                <p class="muted" id="page-info">尚未生成预览。</p>
+                <span class="muted">预览与导出的 PDF 版式完全一致</span>
+              </div>
             </div>
-            <label for="github">GitHub / 个人主页</label>
-            <input id="github" type="text" maxlength="200" placeholder="例如 https://github.com/username">
-            <label for="photo-file">头像（可选，PNG / JPG / WebP，≤2MB）</label>
-            <input id="photo-file" type="file" accept="image/png,image/jpeg,image/webp">
-            <img id="photo-preview" class="rb-photo" alt="头像预览" hidden>
-            <button class="link-btn" type="button" id="photo-clear" hidden>移除头像</button>
-          </div>
-
-          <div class="rb-panel" id="rb-intro">
-            <h3>个人简介</h3>
-            <label for="summary">简介内容</label>
-            <textarea id="summary" maxlength="400" placeholder="一句话说明专业背景、方向与代表成果"></textarea>
-          </div>
-
-          <div class="rb-panel" id="rb-edu">
-            <h3>教育经历</h3>
-            <label for="education">教育经历（文字版，兼容旧简历）</label>
-            <input id="education" type="text" maxlength="120" placeholder="例如 中国计量大学 人工智能 本科 2023-2027">
-            <div class="row" style="margin-top:8px">
-              <button class="ghost" type="button" id="add-edu-btn">新增结构化教育</button>
-            </div>
-            <div id="edu-list"></div>
-          </div>
-
-          <div class="rb-panel" id="rb-intern">
-            <h3>实习经历</h3>
-            <div class="row"><button class="ghost" type="button" id="add-intern-btn">新增实习</button></div>
-            <div id="intern-list"></div>
-          </div>
-
-          <div class="rb-panel" id="rb-project">
-            <h3>项目经历</h3>
-            <div class="row"><button class="ghost" type="button" id="add-project-btn">新增项目</button></div>
-            <div id="project-list"></div>
-          </div>
-
-          <div class="rb-panel" id="rb-skill">
-            <h3>专业技能</h3>
-            <label for="skill-input">技能标签（逐个添加）</label>
-            <div class="row">
-              <input id="skill-input" type="text" maxlength="64" placeholder="例如 Python">
-              <button class="ghost" type="button" id="add-skill-btn">加入技能</button>
-            </div>
-            <ul class="list" id="skill-list"></ul>
-          </div>
-
-          <div class="rb-panel" id="rb-review">
-            <h3>自我评价</h3>
-            <label for="self_review">自评内容</label>
-            <textarea id="self_review" maxlength="600" placeholder="例如 学习能力强，具备良好的团队协作与文档习惯"></textarea>
-          </div>
-
-          <div class="rb-panel" id="rb-theme">
-            <h3>主题色</h3>
-            <div class="rb-theme-swatches" id="theme-swatches"></div>
-            <p class="muted" style="font-size:12px">主题色同时影响预览与导出的 PDF。</p>
-          </div>
-
-          <div style="margin-top:14px">
-            <button class="primary" type="submit" id="save-btn">保存简历</button>
-            <div class="msg" id="msg"></div>
-          </div>
-        </section>
-
-        <section class="rb-preview">
-          <h2>预览与导出</h2>
-          <p class="muted">预览与导出的 PDF 版式一致。</p>
-          <div class="row">
-            <button class="ghost" type="button" id="preview-btn">刷新预览</button>
-            <button class="ghost" type="button" id="pdf-btn">导出 PDF</button>
-          </div>
-          <div class="next-actions">
-            <button class="primary" type="button" id="goto-interview-btn" style="margin-top:0;width:100%">带这份简历去模拟面试</button>
-          </div>
-          <div class="msg" id="pdf-result"></div>
-          <div style="margin:8px 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap" id="density-bar">
-            <span class="muted" style="font-size:12px">预览密度：</span>
-            <button class="ghost" type="button" data-density="compact" style="min-height:30px;padding:4px 10px;font-size:12px">紧凑</button>
-            <button class="ghost" type="button" data-density="normal" style="min-height:30px;padding:4px 10px;font-size:12px">标准</button>
-            <button class="ghost" type="button" data-density="relaxed" style="min-height:30px;padding:4px 10px;font-size:12px">舒展</button>
-          </div>
-          <iframe id="resume-preview" title="简历预览"></iframe>
-          <p class="muted" id="page-info">尚未生成预览。</p>
-
-          <section id="jd-check-card" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
-            <div class="status-head" style="margin-bottom:6px">
-              <h3 style="margin:0;font-size:14px">简历 × 目标 JD 逐项体检</h3>
-              <span class="status-badge">规则检测 / 需人工核对</span>
-            </div>
-            <textarea id="jd-check-input" rows="3" placeholder="粘贴目标岗位 JD，一键检查关键词命中率、缺失技能、量化指标与弱动词"></textarea>
-            <button class="ghost" type="button" id="jd-check-btn" style="margin-top:6px">开始逐项体检</button>
-            <div class="msg" id="jd-check-msg"></div>
-            <div id="jd-check-result" style="font-size:13px"></div>
           </section>
-        </section>
-      </div>
-    </form>
-  </main>
+        </div>
+      </form>
+    </main>
+  </div>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/auth.js"></script>
@@ -850,6 +898,21 @@
             if (target) { target.scrollIntoView({behavior: 'smooth', block: 'start'}); }
           });
         });
+
+        if (window.CareerUI && window.CareerUI.bindDrawerToggle) {
+          window.CareerUI.bindDrawerToggle(
+            document.getElementById('toggle-import-btn'),
+            document.getElementById('rb-import')
+          );
+          window.CareerUI.bindDrawerToggle(
+            document.getElementById('toggle-jd-check-btn'),
+            document.getElementById('jd-check-card')
+          );
+        }
+        var toolbarSave = document.getElementById('toolbar-save-btn');
+        if (toolbarSave) {
+          toolbarSave.addEventListener('click', function () { save(); });
+        }
       });
       document.getElementById('add-skill-btn').addEventListener('click', function () {
         var input = document.getElementById('skill-input');
