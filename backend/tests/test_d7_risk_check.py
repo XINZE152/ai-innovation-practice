@@ -35,13 +35,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import httpx
 
-from app.config import Settings
+from dataclasses import replace
 from app.core.security import Role
 from app.main import create_app
+from app.services.db import MySQLDatabase, REQUIRED_TABLES
 from app.services.runtime import build_runtime
 from app.services.storage import StorageCorruptedError
 from app.services.usage_events import Q5_EVENT_TYPES
 from app.services.usage_service import CSV_COLUMNS
+from tests.db_test_helper import make_test_settings
 
 JD_TEXT = (
     "负责大模型应用开发，要求熟悉 Python、PyTorch 与 Transformer，"
@@ -67,20 +69,10 @@ class D7RiskCheckTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.data_dir = Path(self._tmp.name)
-        self.settings = Settings(
-            session_secret=secrets.token_hex(32),
-            llm_api_key=secrets.token_hex(16),
-            pbkdf2_iterations=1_000,
+        self.settings = make_test_settings(
             login_rate_limit=50,
-            users_file=str(self.data_dir / "users.json"),
-            jobs_file=str(self.data_dir / "jobs.json"),
-            profile_file=str(self.data_dir / "profile.json"),
-            resumes_file=str(self.data_dir / "resumes.json"),
-            interviews_file=str(self.data_dir / "interviews.json"),
             audio_temp_dir=str(self.data_dir / "audio_tmp"),
-            usage_events_file=str(self.data_dir / "usage_events.json"),
             allow_public_teacher_registration=True,
-            # voice_provider 用默认 mock：正是取证前的真实形态
         )
         self.app = create_app(self.settings)
 
@@ -291,14 +283,15 @@ class D7RiskCheckTests(unittest.TestCase):
 
         ids = asyncio.run(seed())
 
-        names = ("users", "jobs", "profile", "resumes", "interviews",
-                 "usage_events")
-        existing = {
-            name: (self.data_dir / f"{name}.json").is_file() for name in names
-        }
-        self.assertTrue(all(existing.values()), f"缺文件：{existing}")
+        db = MySQLDatabase(self.settings)
+        counts = {}
+        with db.cursor() as cur:
+            for table in REQUIRED_TABLES:
+                cur.execute(f"SELECT COUNT(*) AS cnt FROM `{table}`")
+                counts[table] = int(cur.fetchone()["cnt"])
+        self.assertTrue(all(v >= 1 for v in counts.values()), f"有表无记录：{counts}")
 
-        # 「重启」：重建 Runtime，全部从 JSON 文件读回
+        # 「重启」：重建 Runtime，全部从 MySQL 读回
         restarted = build_runtime(self.settings)
         self.assertIsNotNone(restarted.auth.get_public(ids["user_id"]))
         self.assertEqual(len(restarted.jobs.store.by_creator(ids["user_id"])), 1)
@@ -315,13 +308,11 @@ class D7RiskCheckTests(unittest.TestCase):
         )
         self.assertGreaterEqual(restarted.usage_export._events.count(), 3)
 
-        # 损坏文件 fail-closed：绝不静默重建空库覆盖取证数据
-        events_file = self.data_dir / "usage_events.json"
-        events_file.write_text(json.dumps({"version": 1, "usage_events": "oops"}),
-                               encoding="utf-8")
+        # 不存在的库 fail-closed：绝不静默跳过
+        broken = replace(self.settings, mysql_database="nonexistent_fail_closed_db_999")
         with self.assertRaises(StorageCorruptedError):
-            build_runtime(self.settings)
-        print("D7 risk 04 persistence:", {"files": existing,
+            build_runtime(broken)
+        print("D7 risk 04 persistence:", {"tables": counts,
                                           "restart_readable": True,
                                           "corrupt_fail_closed": True})
 

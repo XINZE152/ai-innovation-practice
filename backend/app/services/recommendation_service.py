@@ -395,7 +395,7 @@ class RecommendationService:
         self._skills = skills
         self._skills_cache: Dict[str, Tuple[str, List[str], str]] = {}
         # D6-01：由 build_runtime() 注入**共享实例**；单独构造时按需自建（测试兼容）
-        self._events = events or UsageEventStore(settings.usage_events_file)
+        self._events = events or UsageEventStore(settings)
 
     @property
     def events(self) -> UsageEventStore:

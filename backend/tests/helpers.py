@@ -1,8 +1,7 @@
-"""D2/D3 测试公共夹具：临时数据目录 + 动态生成的测试密钥。
+"""测试公共夹具（MYSQL-MIGRATION-01）：隔离 MySQL 测试库 + 临时音频目录 + 动态测试密钥。
 
-所有测试都把 users/jobs/profile/resumes/interviews JSON 与临时音频目录指向
-临时目录，避免污染工作区 backend/.data/；密钥用 secrets.token_hex() 动态生成，
-不写入任何真实凭证（3.2）。
+每个测试用例 `setUp()` 首次调用 `self.settings()` 时清空隔离测试库（`ai_career_test`）的
+6 张表；同一用例内后续再次调用 `self.settings()` 默认不清空，便于模拟进程重启后从 MySQL 读回数据。
 """
 from __future__ import annotations
 
@@ -12,6 +11,16 @@ from pathlib import Path
 from typing import Any
 
 from app.config import Settings
+from tests.db_test_helper import make_test_settings
+
+_LEGACY_FILE_KEYS = (
+    "users_file",
+    "jobs_file",
+    "profile_file",
+    "resumes_file",
+    "interviews_file",
+    "usage_events_file",
+)
 
 
 class TempDataMixin:
@@ -20,23 +29,25 @@ class TempDataMixin:
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.data_dir = Path(self._tmp.name)
+        self._db_initialized_in_test = False
 
     def settings(self, **overrides: Any) -> Settings:
-        values = dict(
+        for old_key in _LEGACY_FILE_KEYS:
+            overrides.pop(old_key, None)
+        explicit_reset = overrides.pop("reset", None)
+        should_reset = (
+            bool(explicit_reset)
+            if explicit_reset is not None
+            else (not self._db_initialized_in_test)
+        )
+        self._db_initialized_in_test = True
+        values: dict[str, Any] = dict(
             session_secret=secrets.token_hex(32),
             llm_api_key=secrets.token_hex(16),
             pbkdf2_iterations=1_000,
             login_rate_limit=50,
-            users_file=str(self.data_dir / "users.json"),
-            jobs_file=str(self.data_dir / "jobs.json"),
-            profile_file=str(self.data_dir / "profile.json"),
-            resumes_file=str(self.data_dir / "resumes.json"),
-            interviews_file=str(self.data_dir / "interviews.json"),
             audio_temp_dir=str(self.data_dir / "audio_tmp"),
-            # D4：批量下载留痕事件文件（指向临时目录，不污染 .data/）
-            usage_events_file=str(self.data_dir / "usage_events.json"),
-            # 测试夹具默认放行公开教师注册，便于既有集成用例沿用；安全单测会显式覆写为 False
             allow_public_teacher_registration=True,
         )
         values.update(overrides)
-        return Settings(**values)
+        return make_test_settings(reset=should_reset, **values)

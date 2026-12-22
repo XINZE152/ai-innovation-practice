@@ -26,7 +26,9 @@ import secrets
 import time
 from typing import Any, Dict, List, Optional
 
-from app.services.storage import JsonKVStore
+from app.config import Settings
+from app.services.db import MySQLDatabase
+from app.services.storage import MySQLTableStore
 
 logger = logging.getLogger("app.usage_events")
 
@@ -39,12 +41,18 @@ RESULT_MAX = 64
 
 
 class UsageEventStore:
-    """usage_event 存储：JsonKVStore 原子替换，重启可读回（不建数据库）。"""
+    """usage_event 存储：直连 MySQL `usage_events` 表（MYSQL-MIGRATION-01）。"""
 
     COLLECTION = "usage_events"
 
-    def __init__(self, file_value: str) -> None:
-        self._kv = JsonKVStore(file_value, self.COLLECTION)
+    def __init__(self, db_or_settings: Any) -> None:
+        if isinstance(db_or_settings, MySQLDatabase):
+            db = db_or_settings
+        elif isinstance(db_or_settings, Settings):
+            db = MySQLDatabase(db_or_settings)
+        else:
+            raise TypeError("UsageEventStore 需要 MySQLDatabase 或 Settings 实例")
+        self._kv = MySQLTableStore(db, self.COLLECTION)
         self.lock = self._kv.lock
 
     def put(self, event: Dict[str, Any]) -> None:
@@ -57,19 +65,29 @@ class UsageEventStore:
         return sorted(rows, key=lambda item: int(item.get("created_at", 0) or 0))
 
     def count(self) -> int:
-        with self.lock:
-            return len(self._kv.items())
+        with self._kv.db.cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS cnt FROM `usage_events`")
+            row = cur.fetchone()
+        return int(row["cnt"]) if row else 0
 
     def find(self, event_type: str, user_id: str) -> Optional[Dict[str, Any]]:
-        """按 (event_type, user_id) 查重，用于 register 幂等。"""
-        with self.lock:
-            for item in self._kv.items().values():
-                if str(item.get("event_type", "")) != event_type:
-                    continue
-                owner = item.get("user_id") or item.get("actor_user_id") or ""
-                if str(owner) == user_id:
-                    return dict(item)
-        return None
+        """按 (event_type, user_id) 走索引查重，用于 register 幂等。"""
+        sql = (
+            "SELECT `event_id`, `event_type`, `user_id`, `created_at`, `result` "
+            "FROM `usage_events` WHERE `user_id` = %s AND `event_type` = %s LIMIT 1"
+        )
+        with self._kv.db.cursor() as cur:
+            cur.execute(sql, (str(user_id), str(event_type)))
+            row = cur.fetchone()
+        if row is None:
+            return None
+        return {
+            "event_id": str(row["event_id"]),
+            "event_type": str(row["event_type"]),
+            "user_id": str(row["user_id"]),
+            "created_at": int(row["created_at"]),
+            "result": str(row.get("result") or "ok"),
+        }
 
 
 def record_event(

@@ -35,7 +35,8 @@ from app.config import Settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.security import Principal
 from app.schemas.resumes import THEME_OPTIONS
-from app.services.storage import JsonKVStore
+from app.services.db import MySQLDatabase
+from app.services.storage import MySQLTableStore
 from app.services.usage_events import record_event
 
 logger = logging.getLogger("app.resume")
@@ -514,10 +515,16 @@ class PlaywrightPdfRenderer:
 
 
 class ResumeService:
-    def __init__(self, settings: Settings, renderer: Any = None,
-                 events: Any = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        renderer: Any = None,
+        events: Any = None,
+        db: Optional[MySQLDatabase] = None,
+    ) -> None:
         self._settings = settings
-        self._kv = JsonKVStore(settings.resumes_file, "resumes")
+        self._db = db or MySQLDatabase(settings)
+        self._kv = MySQLTableStore(self._db, "resumes")
         self.lock = self._kv.lock
         self._renderer = renderer or PlaywrightPdfRenderer(settings)
         # D6-01：Q5 三事件之一（resume_created）写入共享 UsageEventStore

@@ -161,12 +161,15 @@ class R01AuthTests(TempDataMixin, unittest.TestCase):
             env={
                 "SESSION_SECRET": secrets.token_hex(16),
                 "LLM_API_KEY": secrets.token_hex(16),
+                "MYSQL_USER": "root",
+                "MYSQL_PASSWORD": "test_password",
+                "MYSQL_DATABASE": "ai_career_test",
             }
         )
         self.assertEqual(settings.token_ttl_seconds, 28800)
         self.assertEqual(settings.registration_allowed_roles, ())
         self.assertEqual(settings.llm_provider, "mock")
-        self.assertEqual(settings.users_file, "backend/.data/users.json")
+        self.assertEqual(settings.mysql_database, "ai_career_test")
 
     # 附加：日志与存储不泄露敏感信息（3.2）
     def test_07_no_plaintext_password_or_token_in_logs_or_store(self) -> None:
@@ -228,7 +231,6 @@ class R01AuthTests(TempDataMixin, unittest.TestCase):
         status, body = dispatch(register_handler, VALID_USER, self.service)
         self.assertEqual(status, 201)
         account = body["data"]["user"]["account"]
-        self.assertTrue((self.data_dir / "users.json").is_file())
 
         restarted = AuthService(self.settings_value)  # 同一配置 = 同一密钥
         record = restarted._store.get_by_account(account)
@@ -269,9 +271,9 @@ class R01AuthTests(TempDataMixin, unittest.TestCase):
         self.assertIsNone(body_none["data"]["user"]["grade"])
 
         # 模拟旧版 JSON 记录（无 grade 键）
-        from app.services.auth_service import JsonUserStore
+        from app.services.auth_service import MySQLUserStore
 
-        legacy = JsonUserStore._decode(
+        legacy = MySQLUserStore._decode(
             {
                 "user_id": "usr_legacy",
                 "account": "legacy01",

@@ -21,7 +21,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.config import Settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.security import Principal
-from app.services.storage import JsonKVStore, StorageCorruptedError
+from app.services.db import MySQLDatabase
+from app.services.storage import MySQLTableStore, StorageCorruptedError
 
 logger = logging.getLogger("app.jobs")
 
@@ -100,12 +101,12 @@ def _dedup_key(creator_id: str, company: str, position: str) -> str:
 
 
 class JobStore:
-    """岗位仓库：JSON 文件持久化（与 users.json 同目录、不同文件）。"""
+    """岗位仓库：MySQL `jobs` 表持久化（MYSQL-MIGRATION-01）。"""
 
     COLLECTION = "jobs"
 
-    def __init__(self, jobs_file: str) -> None:
-        self._kv = JsonKVStore(jobs_file, self.COLLECTION)
+    def __init__(self, db: MySQLDatabase) -> None:
+        self._kv = MySQLTableStore(db, self.COLLECTION)
         self.lock = self._kv.lock
         self._by_id: Dict[str, JobRecord] = {}
         self._dedup: Dict[str, str] = {}
@@ -165,9 +166,12 @@ class JobStore:
 
 
 class JobService:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self, settings: Settings, db: Optional[MySQLDatabase] = None
+    ) -> None:
         self._settings = settings
-        self._store = JobStore(settings.jobs_file)
+        self._db = db or MySQLDatabase(settings)
+        self._store = JobStore(self._db)
 
     @property
     def store(self) -> JobStore:

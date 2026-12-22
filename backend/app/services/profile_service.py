@@ -24,7 +24,8 @@ from typing import Any, Dict, List, Optional
 from app.config import Settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.security import Principal
-from app.services.storage import JsonKVStore
+from app.services.db import MySQLDatabase
+from app.services.storage import MySQLTableStore
 
 logger = logging.getLogger("app.profile")
 
@@ -136,9 +137,12 @@ def validate_available_period(raw: Any) -> Optional[str]:
 
 
 class ProfileService:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self, settings: Settings, db: Optional[MySQLDatabase] = None
+    ) -> None:
         self._settings = settings
-        self._kv = JsonKVStore(settings.profile_file, "profiles")
+        self._db = db or MySQLDatabase(settings)
+        self._kv = MySQLTableStore(self._db, "profiles")
         self.lock = self._kv.lock
 
     def _assert_logged_in(self, principal: Principal) -> None:

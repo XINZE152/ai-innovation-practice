@@ -25,7 +25,8 @@ from typing import Any, Dict, List, Optional
 from app.config import Settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.security import Principal, Role
-from app.services.storage import JsonKVStore, StorageCorruptedError
+from app.services.db import MySQLDatabase
+from app.services.storage import MySQLTableStore, StorageCorruptedError
 from app.services.usage_events import record_event
 
 logger = logging.getLogger("app.auth")
@@ -254,17 +255,13 @@ class UserRecord:
         }
 
 
-class JsonUserStore:
-    """账号仓库：JSON 文件持久化（D2 替换内存字典）。
-
-    重新构造本类即模拟一次进程重启：从磁盘重新加载全部账号。
-    数据文件损坏时由 JsonKVStore/本类抛 StorageCorruptedError，启动失败。
-    """
+class MySQLUserStore:
+    """账号仓库：MySQL `users` 表持久化（MYSQL-MIGRATION-01）。"""
 
     COLLECTION = "users"
 
-    def __init__(self, users_file: str) -> None:
-        self._kv = JsonKVStore(users_file, self.COLLECTION)
+    def __init__(self, db: MySQLDatabase) -> None:
+        self._kv = MySQLTableStore(db, self.COLLECTION)
         self.lock = self._kv.lock
         self._by_account: Dict[str, UserRecord] = {}
         self._by_id: Dict[str, UserRecord] = {}
@@ -343,9 +340,15 @@ class JsonUserStore:
 
 
 class AuthService:
-    def __init__(self, settings: Settings, events: Any = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        events: Any = None,
+        db: Optional[MySQLDatabase] = None,
+    ) -> None:
         self._settings = settings
-        self._store = JsonUserStore(settings.users_file)
+        self._db = db or MySQLDatabase(settings)
+        self._store = MySQLUserStore(self._db)
         # D6-01：Q5 三事件之一（register）写入共享 UsageEventStore；None 时不造事件
         self._events = events
         self._tokens = TokenService(

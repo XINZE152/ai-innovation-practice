@@ -18,8 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import httpx
 
-from app.config import Settings
 from app.main import create_app
+from tests.db_test_helper import make_test_settings
 
 
 class D5HttpTests(unittest.TestCase):
@@ -27,19 +27,9 @@ class D5HttpTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         data = Path(self._tmp.name)
-        settings = Settings(
-            session_secret=secrets.token_hex(32),
-            llm_api_key=secrets.token_hex(16),
-            pbkdf2_iterations=1_000,
-            users_file=str(data / "users.json"),
-            jobs_file=str(data / "jobs.json"),
-            profile_file=str(data / "profile.json"),
-            resumes_file=str(data / "resumes.json"),
-            interviews_file=str(data / "interviews.json"),
+        settings = make_test_settings(
             audio_temp_dir=str(data / "audio_tmp"),
-            usage_events_file=str(data / "usage_events.json"),
             allow_public_teacher_registration=True,
-            # frontend_dir 使用默认值 frontend/static（真实静态目录）
         )
         self.app = create_app(settings)
 

@@ -20,8 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import httpx
 
-from app.config import Settings
 from app.main import create_app
+from tests.db_test_helper import make_test_settings
 
 JD_TEXT = (
     "负责大模型应用开发，要求熟悉 Python、PyTorch 与 Transformer，"
@@ -35,18 +35,8 @@ class HttpE2ETests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         data = Path(self._tmp.name)
-        settings = Settings(
-            session_secret=secrets.token_hex(32),
-            llm_api_key=secrets.token_hex(16),
-            pbkdf2_iterations=1_000,
-            users_file=str(data / "users.json"),
-            jobs_file=str(data / "jobs.json"),
-            profile_file=str(data / "profile.json"),
-            resumes_file=str(data / "resumes.json"),
-            interviews_file=str(data / "interviews.json"),
+        settings = make_test_settings(
             audio_temp_dir=str(data / "audio_tmp"),
-            # D4：留痕事件文件指向临时目录，不污染 .data/
-            usage_events_file=str(data / "usage_events.json"),
             allow_public_teacher_registration=True,
         )
         self.app = create_app(settings)

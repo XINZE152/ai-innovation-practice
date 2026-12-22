@@ -41,6 +41,7 @@ if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
 from app.services.usage_events import Q5_EVENT_TYPES, UsageEventStore  # noqa: E402
+from tests.db_test_helper import make_test_settings  # noqa: E402
 
 EVIDENCE_DIR = ROOT / "docs" / "证据"
 VERIFY_SCRIPT = BACKEND / "scripts" / "verify_q5_evidence.py"
@@ -89,29 +90,30 @@ class E2EPlaywrightTest(unittest.TestCase):
         cls.data = Path(cls.data_dir.name)
         cls.server_log = Path(cls.log_dir.name) / "uvicorn.log"
 
-        cls.usage_events_path = cls.data / "usage_events.json"
         cls.teacher_invite_code = secrets.token_hex(12)
+        cls.test_settings = make_test_settings(
+            reset=True,
+            teacher_invite_code=cls.teacher_invite_code,
+            audio_temp_dir=str(cls.data / "audio_tmp"),
+        )
 
         env = os.environ.copy()
         env.update(
             {
-                "SESSION_SECRET": secrets.token_hex(32),
-                "LLM_API_KEY": "e2e-placeholder-not-a-real-key",
+                "SESSION_SECRET": cls.test_settings.session_secret,
+                "LLM_API_KEY": cls.test_settings.llm_api_key,
                 "TEACHER_INVITE_CODE": cls.teacher_invite_code,
+                "MYSQL_HOST": cls.test_settings.mysql_host,
+                "MYSQL_PORT": str(cls.test_settings.mysql_port),
+                "MYSQL_USER": cls.test_settings.mysql_user,
+                "MYSQL_PASSWORD": cls.test_settings.mysql_password,
+                "MYSQL_DATABASE": cls.test_settings.mysql_database,
                 "LLM_PROVIDER": "mock",
                 "VOICE_PROVIDER": "mock",
                 "PDF_ENGINE": "playwright",
                 "APP_ENV": "test-e2e",
-                # 提速：注册/登录各 1 次，无需 20 万次 PBKDF2
                 "PBKDF2_ITERATIONS": "1000",
                 "LOGIN_RATE_LIMIT": "50",
-                # 关键：7 个数据文件 + 音频目录全部落在临时目录
-                "USERS_FILE": str(cls.data / "users.json"),
-                "JOBS_FILE": str(cls.data / "jobs.json"),
-                "PROFILE_FILE": str(cls.data / "profile.json"),
-                "RESUMES_FILE": str(cls.data / "resumes.json"),
-                "INTERVIEWS_FILE": str(cls.data / "interviews.json"),
-                "USAGE_EVENTS_FILE": str(cls.usage_events_path),
                 "AUDIO_TEMP_DIR": str(cls.data / "audio_tmp"),
             }
         )
@@ -380,11 +382,8 @@ class E2EPlaywrightTest(unittest.TestCase):
             }"""
         )
         self.assertTrue(user_id.startswith("usr_"), f"未拿到 user_id：{user_id!r}")
-        self.assertTrue(self.usage_events_path.is_file(), "usage_events.json 未落盘")
 
-        raw = json.loads(self.usage_events_path.read_text(encoding="utf-8"))
-        self.assertIn("usage_events", raw, f"落盘文件结构不符：{sorted(raw)}")
-        rows = list(raw["usage_events"].values())
+        rows = UsageEventStore(self.test_settings).events()
         mine = [e for e in rows if e.get("user_id") == user_id]
         types = [e["event_type"] for e in mine]
         self.assertEqual(
@@ -399,23 +398,27 @@ class E2EPlaywrightTest(unittest.TestCase):
                 set(event),
                 f"事件字段不是 5 列白名单：{sorted(event)}",
             )
-        # 用项目自带存储类交叉读一遍，确认文件可被正常解析（不是格式错乱的 JSON）
-        parsed = UsageEventStore(str(self.usage_events_path)).events()
-        self.assertEqual(
-            sorted(types),
-            sorted(e["event_type"] for e in parsed if e.get("user_id") == user_id),
-            "UsageEventStore 解析结果与原始 JSON 不一致",
-        )
 
         # 10) 用项目自带取证脚本再核一遍（退出码 0 = 该用户三事件齐全）
+        verify_env = os.environ.copy()
+        verify_env.update(
+            {
+                "MYSQL_HOST": self.test_settings.mysql_host,
+                "MYSQL_PORT": str(self.test_settings.mysql_port),
+                "MYSQL_USER": self.test_settings.mysql_user,
+                "MYSQL_PASSWORD": self.test_settings.mysql_password,
+                "MYSQL_DATABASE": self.test_settings.mysql_database,
+            }
+        )
         verify = subprocess.run(
-            [sys.executable, str(VERIFY_SCRIPT), "--usage-events", str(self.usage_events_path)],
+            [sys.executable, str(VERIFY_SCRIPT), "--database", self.test_settings.mysql_database],
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
             timeout=60,
             cwd=str(ROOT),
+            env=verify_env,
         )
         self.assertEqual(0, verify.returncode, f"verify_q5_evidence 退出码非 0：{verify.stdout}{verify.stderr}")
 

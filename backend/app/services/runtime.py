@@ -1,4 +1,4 @@
-"""运行时容器（D2-01 / D3-01 / D4-01 / D5-01 / D6-01）：把各业务服务与令牌服务组合成单一依赖入口。"""
+"""运行时容器（MYSQL-MIGRATION-01）：构造共享 MySQLDatabase 与全部业务服务。"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -6,6 +6,7 @@ from typing import Any
 
 from app.config import Settings
 from app.services.auth_service import AuthService, TokenService
+from app.services.db import MySQLDatabase
 from app.services.interview_service import InterviewService
 from app.services.job_service import JobService
 from app.services.llm_provider import SkillAnalyzer
@@ -19,6 +20,7 @@ from app.services.usage_service import UsageExportService
 @dataclass
 class Runtime:
     settings: Settings
+    db: MySQLDatabase
     auth: AuthService
     jobs: JobService
     skills: SkillAnalyzer
@@ -34,32 +36,27 @@ class Runtime:
 
 
 def build_runtime(settings: Settings) -> Runtime:
-    """先构造**唯一**的 UsageEventStore，再注入五个使用方。
-
-    D5：usage 导出与二/7 下载留痕共用同一实例。
-    D6-01：register / resume_created / interview_completed 三事件埋点也写同一实例
-    ——同一个 JSON 文件若被多个 JsonKVStore 实例持有，各自的内存缓存会互相覆盖，
-    导致事件丢失；因此这里显式创建一次并向下注入，服务自身不再各自 new。
-    四个只读依赖注入推荐服务，避免循环引用。
-    """
-    events = UsageEventStore(settings.usage_events_file)
-    auth = AuthService(settings, events=events)
-    jobs = JobService(settings)
+    """先构造共享 MySQLDatabase 与 UsageEventStore，再注入各业务服务。"""
+    db = MySQLDatabase(settings)
+    events = UsageEventStore(db)
+    auth = AuthService(settings, events=events, db=db)
+    jobs = JobService(settings, db=db)
     skills = SkillAnalyzer(settings, job_service=jobs)
-    profile = ProfileService(settings)
-    resumes = ResumeService(settings, events=events)
+    profile = ProfileService(settings, db=db)
+    resumes = ResumeService(settings, events=events, db=db)
     recommendations = RecommendationService(
         settings, auth, jobs, profile, resumes, events=events, skills=skills
     )
     usage_export = UsageExportService(settings, events)
     return Runtime(
         settings=settings,
+        db=db,
         auth=auth,
         jobs=jobs,
         skills=skills,
         profile=profile,
         resumes=resumes,
-        interviews=InterviewService(settings, events=events, resumes=resumes),
+        interviews=InterviewService(settings, events=events, resumes=resumes, db=db),
         recommendations=recommendations,
         usage_export=usage_export,
     )

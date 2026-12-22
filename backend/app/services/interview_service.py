@@ -25,7 +25,8 @@ from typing import Any, Dict, List, Optional
 from app.config import Settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.security import Principal
-from app.services.storage import JsonKVStore
+from app.services.db import MySQLDatabase
+from app.services.storage import MySQLTableStore
 from app.services.usage_events import record_event
 from app.services.voice_provider import (
     ASRProvider,
@@ -343,11 +344,18 @@ def build_review_report(
 
 
 class InterviewService:
-    def __init__(self, settings: Settings, asr: Optional[ASRProvider] = None,
-                 tts: Optional[TTSProvider] = None, events: Any = None,
-                 resumes: Any = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        asr: Optional[ASRProvider] = None,
+        tts: Optional[TTSProvider] = None,
+        events: Any = None,
+        resumes: Any = None,
+        db: Optional[MySQLDatabase] = None,
+    ) -> None:
         self._settings = settings
-        self._kv = JsonKVStore(settings.interviews_file, "interviews")
+        self._db = db or MySQLDatabase(settings)
+        self._kv = MySQLTableStore(self._db, "interviews")
         self.lock = self._kv.lock
         self._asr = asr or MockASRProvider()
         self._tts = tts or MockTTSProvider()

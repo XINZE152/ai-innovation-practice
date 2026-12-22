@@ -196,7 +196,6 @@ class R02JobTests(TempDataMixin, unittest.TestCase):
         )
         self.assertEqual(status, 201)
         job_id = body["data"]["job"]["job_id"]
-        self.assertTrue((self.data_dir / "jobs.json").is_file())
 
         restarted = build_runtime(self.runtime.settings)
         self.assertIsNotNone(restarted.jobs.get(job_id))

@@ -16,6 +16,10 @@ python-multipart>=0.0.9,<1     # D3：音频上传 multipart/form-data
 playwright>=1.47,<2
 # 安装浏览器（首次，约 320 MiB）：python -m playwright install chromium
 
+# MYSQL-MIGRATION-01：MySQL 8.0 持久化驱动（参数化原生 SQL，无重量级 ORM）
+pymysql>=1.1,<2
+cryptography>=42,<46
+
 # pytest 仅测试环境；httpx 同时被 backend/app/services/llm_provider.py 的
 # RealProvider（PRELAUNCH-01 真实 LLM 调用）与 HTTP 测试复用，生产安装不可省略
 pytest>=8,<10

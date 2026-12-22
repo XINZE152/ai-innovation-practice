@@ -9,12 +9,33 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_test_password_2026
+          MYSQL_DATABASE: ai_career_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_test_password_2026"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+
     env:
       PYTHONUTF8: "1"
       APP_ENV: "ci"
       LLM_PROVIDER: "mock"
       VOICE_PROVIDER: "mock"
       PDF_ENGINE: "playwright"
+      MYSQL_HOST: "127.0.0.1"
+      MYSQL_PORT: "3306"
+      MYSQL_USER: "root"
+      MYSQL_PASSWORD: "ci_test_password_2026"
+      MYSQL_DATABASE: "ai_career_test"
+      MYSQL_TEST_DATABASE: "ai_career_test"
 
     steps:
       - name: Checkout repository
@@ -32,10 +53,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r backend/requirements.txt
 
+      - name: Initialize MySQL schema via database_setup.py
+        run: |
+          python backend/scripts/database_setup.py
+          python backend/scripts/database_setup.py --check
+
       - name: Install Playwright Chromium browser
         run: python -m playwright install --with-deps chromium
 
-      - name: Run full test suite (unit, HTTP, and Playwright E2E)
+      - name: Run full test suite (unit, HTTP, MySQL, and Playwright E2E)
         run: python -m unittest discover -s backend/tests -p "test_*.py" -v
 
       - name: Upload E2E screenshots
