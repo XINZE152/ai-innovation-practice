@@ -90,12 +90,14 @@ class E2EPlaywrightTest(unittest.TestCase):
         cls.server_log = Path(cls.log_dir.name) / "uvicorn.log"
 
         cls.usage_events_path = cls.data / "usage_events.json"
+        cls.teacher_invite_code = secrets.token_hex(12)
 
         env = os.environ.copy()
         env.update(
             {
                 "SESSION_SECRET": secrets.token_hex(32),
                 "LLM_API_KEY": "e2e-placeholder-not-a-real-key",
+                "TEACHER_INVITE_CODE": cls.teacher_invite_code,
                 "LLM_PROVIDER": "mock",
                 "VOICE_PROVIDER": "mock",
                 "PDF_ENGINE": "playwright",
@@ -495,7 +497,7 @@ class E2EPlaywrightTest(unittest.TestCase):
                         {skill_name: 'Python', level: 3, source: 'self_assessment'},
                         {skill_name: 'FastAPI', level: 3, source: 'self_assessment'}
                     ],
-                    export_authorized: false
+                    export_authorized: true
                 });
             }"""
         )
@@ -516,12 +518,13 @@ class E2EPlaywrightTest(unittest.TestCase):
 
         # 14) FEATURE-GAP-01 ①：切换教师账号，验证推荐看板仅教师可见且能查出候选人
         teacher = page.evaluate(
-            """async () => {
+            """async (inviteCode) => {
                 const API = window.CareerAPI;
                 const account = 'e2e_teacher_01';
                 await API.post('/api/v1/auth/register', {
                     account: account, password: 'E2ePass2026',
-                    display_name: 'E2E 教师', role: 'teacher'
+                    display_name: 'E2E 教师', role: 'teacher',
+                    invite_code: inviteCode
                 }, {auth: false});
                 const login = await API.post('/api/v1/auth/login', {
                     account: account, password: 'E2ePass2026'
@@ -539,7 +542,8 @@ class E2EPlaywrightTest(unittest.TestCase):
                     job_id: job.ok ? job.data.job.job_id : '',
                     code: job.code
                 };
-            }"""
+            }""",
+            self.teacher_invite_code,
         )
         self.assertTrue(teacher.get("ok"), f"教师演示岗位创建失败：{teacher}")
         page.goto(f"{self.base_url}/me.html")
