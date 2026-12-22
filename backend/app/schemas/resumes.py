@@ -1,8 +1,8 @@
-"""二/5 简历请求 Schema（D3-01；RESUME-UI-01 扩展结构化字段）。"""
+"""二/5 简历请求 Schema（D3-01；RESUME-UI-01 / RESUME-UI-02 扩展结构化与魔方定制字段）。"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 try:
     from pydantic import BaseModel, Field
@@ -13,6 +13,8 @@ except ImportError:
 
 
 THEME_OPTIONS = ("blue", "teal", "purple", "amber", "rose", "gray")
+BASIC_LAYOUT_OPTIONS = ("left", "center", "right")
+DEFAULT_SECTION_ORDER = ("intro", "edu", "intern", "project", "skill", "review")
 
 
 if _HAS_PYDANTIC:
@@ -35,6 +37,25 @@ if _HAS_PYDANTIC:
         period: str = Field(default="", max_length=60, description="起止时间")
         description: str = Field(default="", max_length=600, description="实习描述")
 
+    class CustomFieldItem(BaseModel):
+        label: str = Field(default="", max_length=32, description="自定义字段名")
+        value: str = Field(default="", max_length=160, description="自定义字段值")
+        show_label: bool = Field(default=True, description="是否显示字段名标签")
+        visible: bool = Field(default=True, description="是否显示该字段")
+
+    class CustomSectionItem(BaseModel):
+        title: str = Field(default="", max_length=80, description="条目标题")
+        subtitle: str = Field(default="", max_length=60, description="副标题/角色")
+        period: str = Field(default="", max_length=60, description="起止时间")
+        description: str = Field(default="", max_length=400, description="条目描述")
+
+    class CustomSection(BaseModel):
+        id: str = Field(..., min_length=1, max_length=40, description="自定义模块唯一 ID")
+        title: str = Field(..., min_length=1, max_length=40, description="自定义模块名称")
+        visible: bool = Field(default=True, description="是否显示该模块")
+        items: List[CustomSectionItem] = Field(default_factory=list, max_length=8,
+                                               description="自定义模块条目列表")
+
     class ResumeCreateRequest(BaseModel):
         title: str = Field(..., min_length=1, max_length=80, description="简历标题")
         summary: str = Field(..., min_length=1, max_length=400, description="个人简介")
@@ -55,6 +76,19 @@ if _HAS_PYDANTIC:
         internships: List[InternshipItem] = Field(default_factory=list, max_length=8,
                                                   description="实习经历")
         self_review: str = Field(default="", max_length=600, description="自我评价")
+        # RESUME-UI-02：模块可见性/排序、头部布局、自定义字段与自定义模块（全部可选）
+        basic_layout: str = Field(default="right", max_length=16, description="头部布局 left/center/right")
+        hide_photo: bool = Field(default=False, description="是否隐藏头像")
+        hidden_fields: List[str] = Field(default_factory=list, max_length=10,
+                                         description="隐藏的基础字段名")
+        custom_fields: List[CustomFieldItem] = Field(default_factory=list, max_length=8,
+                                                     description="自定义基础字段")
+        hidden_sections: List[str] = Field(default_factory=list, max_length=20,
+                                           description="隐藏的模块 key")
+        section_order: List[str] = Field(default_factory=list, max_length=20,
+                                         description="模块渲染顺序")
+        custom_sections: List[CustomSection] = Field(default_factory=list, max_length=5,
+                                                     description="自定义模块列表")
 
 else:
 
@@ -80,6 +114,27 @@ else:
         description: str = ""
 
     @dataclass
+    class CustomFieldItem:  # type: ignore[no-redef]
+        label: str = ""
+        value: str = ""
+        show_label: bool = True
+        visible: bool = True
+
+    @dataclass
+    class CustomSectionItem:  # type: ignore[no-redef]
+        title: str = ""
+        subtitle: str = ""
+        period: str = ""
+        description: str = ""
+
+    @dataclass
+    class CustomSection:  # type: ignore[no-redef]
+        id: str = ""
+        title: str = ""
+        visible: bool = True
+        items: List[Dict[str, Any]] = field(default_factory=list)
+
+    @dataclass
     class ResumeCreateRequest:  # type: ignore[no-redef]
         title: str
         summary: str
@@ -95,3 +150,10 @@ else:
         education_items: List[Dict[str, Any]] = field(default_factory=list)
         internships: List[Dict[str, Any]] = field(default_factory=list)
         self_review: str = ""
+        basic_layout: str = "right"
+        hide_photo: bool = False
+        hidden_fields: List[str] = field(default_factory=list)
+        custom_fields: List[Dict[str, Any]] = field(default_factory=list)
+        hidden_sections: List[str] = field(default_factory=list)
+        section_order: List[str] = field(default_factory=list)
+        custom_sections: List[Dict[str, Any]] = field(default_factory=list)

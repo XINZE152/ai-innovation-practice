@@ -19,7 +19,6 @@
   ];
   var STUDENT_ITEMS = [
     { href: '/', label: '首页', icon: 'home' },
-    { href: '/me.html', label: '我的', icon: 'user' },
     { href: '/explore.html', label: '去向探索', icon: 'compass' },
     { href: '/jobs.html', label: '企业需求', icon: 'briefcase' },
     { href: '/skills.html', label: '技能分析', icon: 'bar-chart' },
@@ -29,14 +28,12 @@
   ];
   var TEACHER_ITEMS = [
     { href: '/', label: '首页', icon: 'home' },
-    { href: '/me.html', label: '教师工作台', icon: 'layout' },
     { href: '/jobs.html', label: '企业需求', icon: 'briefcase' },
     { href: '/skills.html', label: '技能分析', icon: 'bar-chart' },
     { href: '/explore.html', label: '去向探索', icon: 'compass' }
   ];
   var ALUMNUS_ITEMS = [
     { href: '/', label: '首页', icon: 'home' },
-    { href: '/me.html', label: '我的', icon: 'user' },
     { href: '/jobs.html', label: '企业需求', icon: 'briefcase' },
     { href: '/skills.html', label: '技能分析', icon: 'bar-chart' },
     { href: '/explore.html', label: '去向探索', icon: 'compass' }
@@ -179,12 +176,13 @@
     }
   }
 
-  function render(roleOverride) {
+  function render(roleOverride, displayNameOverride) {
     bindShellControls();
     var nav = document.getElementById('site-nav');
     if (!nav) { return; }
     var token = API && typeof API.getToken === 'function' ? API.getToken() : null;
     var role = roleOverride || (API && typeof API.getRole === 'function' ? API.getRole() : '');
+    var displayName = displayNameOverride || (API && typeof API.getDisplayName === 'function' ? API.getDisplayName() : '');
     var items = token ? itemsForRole(role) : GUEST_ITEMS;
     var activeLabel = '';
 
@@ -207,11 +205,38 @@
       nav.appendChild(a);
     });
 
+    var meActive = isActive('/me.html');
+    if (meActive && !activeLabel) {
+      activeLabel = role === 'teacher' ? '教师工作台' : '我的';
+    }
     renderBreadcrumb(activeLabel);
 
     var foot = document.getElementById('sidebar-foot');
     if (foot) {
-      foot.textContent = token ? 'AI 职业发展与面试指导' : '登录后解锁全部功能';
+      foot.textContent = '';
+      if (token) {
+        var labelText = displayName || (role === 'teacher' ? '教师工作台' : '我的');
+        var userLink = document.createElement('a');
+        userLink.href = '/me.html';
+        userLink.className = 'sidebar-user-link' + (meActive ? ' active' : '');
+        userLink.title = labelText;
+        var avatar = document.createElement('span');
+        avatar.className = 'sidebar-user-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.textContent = labelText.charAt(0).toUpperCase();
+        var nameWrap = document.createElement('span');
+        nameWrap.className = 'sidebar-user-name';
+        nameWrap.textContent = labelText;
+        userLink.appendChild(avatar);
+        userLink.appendChild(nameWrap);
+        userLink.addEventListener('click', function () { setMobileOpen(false); });
+        foot.appendChild(userLink);
+      } else {
+        var guestSpan = document.createElement('span');
+        guestSpan.className = 'sidebar-foot-guest';
+        guestSpan.textContent = '登录后解锁全部功能';
+        foot.appendChild(guestSpan);
+      }
     }
   }
 

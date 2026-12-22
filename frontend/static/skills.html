@@ -34,7 +34,6 @@
   <main class="container">
     <h1 class="page-title">岗位技能分析</h1>
     <p class="page-sub">粘贴岗位描述（JD），查看需要掌握的技能。</p>
-    <div id="student-stepper"></div>
     <div class="grid">
       <section class="card">
         <h2>JD 分析</h2>
@@ -254,9 +253,6 @@
 
       document.addEventListener('DOMContentLoaded', function () {
         Auth.initNav(true);
-        if (window.CareerUI && window.CareerUI.renderStepper) {
-          window.CareerUI.renderStepper(document.getElementById('student-stepper'), 'skills');
-        }
         // 示例岗位库带过来的 JD：填入表单后立即清除，避免下次打开残留
         try {
           var sample = sessionStorage.getItem(SAMPLE_JD_KEY);

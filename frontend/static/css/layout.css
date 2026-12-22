@@ -155,10 +155,59 @@ body.app-shell {
 }
 
 .sidebar-foot {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3);
   border-top: var(--border-width) solid var(--color-border-subtle);
   font-size: var(--text-xs);
   color: var(--color-text-muted);
+}
+
+.sidebar-foot-guest {
+  display: block;
+  padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-user-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.sidebar-user-link:hover {
+  background: var(--color-bg-subtle);
+  text-decoration: none;
+}
+
+.sidebar-user-link.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.sidebar-user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.sidebar-user-name {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -176,8 +225,22 @@ body.sidebar-collapsed .sidebar-head {
 
 body.sidebar-collapsed .brand-text,
 body.sidebar-collapsed .site-nav .nav-label,
-body.sidebar-collapsed .sidebar-foot {
+body.sidebar-collapsed .sidebar-foot-guest,
+body.sidebar-collapsed .sidebar-user-name {
   display: none;
+}
+
+body.sidebar-collapsed .sidebar-foot {
+  padding: var(--space-2);
+  display: flex;
+  justify-content: center;
+}
+
+body.sidebar-collapsed .sidebar-user-link {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  justify-content: center;
 }
 
 body.sidebar-collapsed .sidebar-collapse-btn {

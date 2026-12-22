@@ -34,7 +34,6 @@
   <main class="container">
     <h1 class="page-title">电话 / 轻视频模拟面试</h1>
     <p class="page-sub">关联简历即可生成针对性一面、二面追问，支持在线录音与完成后自动生成复盘报告。</p>
-    <div id="student-stepper"></div>
 
     <p class="notice-box" id="mock-warning">
       浏览器朗读 + 本地录音回放，非 AI 语音合成；语音 Provider 为 Mock，转写结果需人工核对，不构成真实 AI 面试结论。
@@ -560,9 +559,6 @@
           allowedRoles: ['student'],
           onUser: function () { loadServerHistory(picker, urlRid); }
         });
-        if (window.CareerUI && window.CareerUI.renderStepper) {
-          window.CareerUI.renderStepper(document.getElementById('student-stepper'), 'interview');
-        }
         renderLists(null);
         window.CareerUI.attachCounter(document.getElementById('answer-text'), 2, 4000);
 

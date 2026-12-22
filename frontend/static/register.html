@@ -15,7 +15,7 @@
       <span class="brand-mark" aria-hidden="true">AI</span>
       <span class="brand-text">职业发展助手</span>
     </a>
-    <a class="auth-back-link" href="/">返回首页</a>
+    <a class="auth-back-link" href="/?home=1">返回首页</a>
   </header>
 
   <main class="auth-stage">
@@ -82,6 +82,14 @@
           <div class="auth-input-wrap">
             <input id="password" name="password" type="password" maxlength="128" placeholder="请输入密码" required>
             <button type="button" class="pwd-toggle-btn" id="toggle-pwd-btn" aria-label="显示密码"></button>
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label for="confirm_password">确认密码</label>
+          <div class="auth-input-wrap">
+            <input id="confirm_password" name="confirm_password" type="password" maxlength="128" placeholder="请再次输入密码" required>
+            <button type="button" class="pwd-toggle-btn" id="toggle-confirm-pwd-btn" aria-label="显示确认密码"></button>
           </div>
         </div>
 
@@ -176,6 +184,10 @@
             document.getElementById('toggle-pwd-btn'),
             document.getElementById('password')
           );
+          window.CareerUI.bindPasswordToggle(
+            document.getElementById('toggle-confirm-pwd-btn'),
+            document.getElementById('confirm_password')
+          );
         }
         syncRoleFields();
         document.getElementById('role').addEventListener('change', syncRoleFields);
@@ -185,10 +197,17 @@
         ev.preventDefault();
         var msg = document.getElementById('msg');
         var btn = document.getElementById('submit-btn');
+        var password = document.getElementById('password').value;
+        var confirmPassword = document.getElementById('confirm_password').value;
+        if (password !== confirmPassword) {
+          API.showMessage(msg, '两次输入的密码不一致，请重新确认。', true);
+          document.getElementById('confirm_password').focus();
+          return;
+        }
         var role = document.getElementById('role').value;
         var payload = {
           account: document.getElementById('account').value.trim(),
-          password: document.getElementById('password').value,
+          password: password,
           display_name: document.getElementById('display_name').value.trim(),
           role: role
         };
@@ -201,14 +220,22 @@
         window.CareerUI.setLoading(btn, true);
         API.showMessage(msg, '提交中…', false);
         Auth.register(payload).then(function (res) {
-          window.CareerUI.setLoading(btn, false);
-          if (res.ok) {
-            API.showMessage(msg, '注册成功，请前往登录页。', false);
-            document.getElementById('register-form').reset();
-            syncRoleFields();
-          } else {
+          if (!res.ok) {
+            window.CareerUI.setLoading(btn, false);
             API.showMessage(msg, '注册失败：' + (res.message || res.code), true);
+            return;
           }
+          API.showMessage(msg, '注册成功，正在自动登录并进入首页…', false);
+          Auth.login({ account: payload.account, password: password }).then(function (loginRes) {
+            window.CareerUI.setLoading(btn, false);
+            if (loginRes.ok) {
+              window.location.assign('/');
+            } else {
+              API.showMessage(msg, '注册成功，自动登录失败，请前往登录页。', false);
+              document.getElementById('register-form').reset();
+              syncRoleFields();
+            }
+          });
         });
       });
     })();

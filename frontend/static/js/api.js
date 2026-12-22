@@ -13,6 +13,7 @@
 
   var TOKEN_KEY = 'career_token';
   var ROLE_KEY = 'career_role';
+  var DISPLAY_NAME_KEY = 'career_display_name';
   var DEFAULT_TIMEOUT_MS = 8000;
   var NETWORK_ISSUE_CODES = ['E_OFFLINE', 'E_NETWORK', 'E_TIMEOUT'];
 
@@ -90,10 +91,23 @@
     } catch (e) { /* 同上 */ }
   }
 
+  function getDisplayName() {
+    try { return global.sessionStorage.getItem(DISPLAY_NAME_KEY) || ''; }
+    catch (e) { return ''; }
+  }
+
+  function setDisplayName(name) {
+    try {
+      if (name) { global.sessionStorage.setItem(DISPLAY_NAME_KEY, String(name)); }
+      else { global.sessionStorage.removeItem(DISPLAY_NAME_KEY); }
+    } catch (e) { /* 同上 */ }
+  }
+
   function clearToken() {
     try {
       global.sessionStorage.removeItem(TOKEN_KEY);
       global.sessionStorage.removeItem(ROLE_KEY);
+      global.sessionStorage.removeItem(DISPLAY_NAME_KEY);
     } catch (e) { /* 同上 */ }
   }
 
@@ -224,10 +238,13 @@
   global.CareerAPI = {
     TOKEN_KEY: TOKEN_KEY,
     ROLE_KEY: ROLE_KEY,
+    DISPLAY_NAME_KEY: DISPLAY_NAME_KEY,
     getToken: getToken,
     setToken: setToken,
     getRole: getRole,
     setRole: setRole,
+    getDisplayName: getDisplayName,
+    setDisplayName: setDisplayName,
     clearToken: clearToken,
     redirectToLogin: redirectToLogin,
     isNetworkIssue: isNetworkIssue,

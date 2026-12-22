@@ -34,7 +34,11 @@ from typing import Any, Dict, List, Optional
 from app.config import Settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.security import Principal
-from app.schemas.resumes import THEME_OPTIONS
+from app.schemas.resumes import (
+    BASIC_LAYOUT_OPTIONS,
+    DEFAULT_SECTION_ORDER,
+    THEME_OPTIONS,
+)
 from app.services.db import MySQLDatabase
 from app.services.storage import MySQLTableStore
 from app.services.usage_events import record_event
@@ -164,6 +168,14 @@ class ResumeRecord:
     education_items: List[Dict[str, str]] = None  # type: ignore[assignment]
     internships: List[Dict[str, str]] = None  # type: ignore[assignment]
     self_review: str = ""
+    # RESUME-UI-02：布局、显隐、自定义字段与自定义模块（全部可选，旧记录兼容）
+    basic_layout: str = "right"
+    hide_photo: bool = False
+    hidden_fields: List[str] = None  # type: ignore[assignment]
+    custom_fields: List[Dict[str, Any]] = None  # type: ignore[assignment]
+    hidden_sections: List[str] = None  # type: ignore[assignment]
+    section_order: List[str] = None  # type: ignore[assignment]
+    custom_sections: List[Dict[str, Any]] = None  # type: ignore[assignment]
 
     def public(self) -> Dict[str, Any]:
         return {
@@ -185,6 +197,21 @@ class ResumeRecord:
             "education_items": [dict(item) for item in (self.education_items or [])],
             "internships": [dict(item) for item in (self.internships or [])],
             "self_review": self.self_review,
+            "basic_layout": self.basic_layout or "right",
+            "hide_photo": bool(self.hide_photo),
+            "hidden_fields": list(self.hidden_fields or []),
+            "custom_fields": [dict(item) for item in (self.custom_fields or [])],
+            "hidden_sections": list(self.hidden_sections or []),
+            "section_order": list(self.section_order or []),
+            "custom_sections": [
+                {
+                    "id": str(sec.get("id", "")),
+                    "title": str(sec.get("title", "")),
+                    "visible": bool(sec.get("visible", True)),
+                    "items": [dict(it) for it in (sec.get("items") or [])],
+                }
+                for sec in (self.custom_sections or [])
+            ],
         }
 
 
@@ -288,6 +315,78 @@ def validate_resume_payload(raw: Any) -> Dict[str, Any]:
             "主题色须为 " + "/".join(THEME_OPTIONS), 422,
         )
 
+    basic_layout = str(raw.get("basic_layout") or "right").strip().lower()
+    if basic_layout not in BASIC_LAYOUT_OPTIONS:
+        raise ApiError(
+            ErrorCode.INVALID_PARAM,
+            "头部布局须为 " + "/".join(BASIC_LAYOUT_OPTIONS), 422,
+        )
+    hide_photo = bool(raw.get("hide_photo", False))
+
+    hidden_fields_raw = raw.get("hidden_fields") or []
+    if not isinstance(hidden_fields_raw, list) or len(hidden_fields_raw) > 10:
+        raise ApiError(ErrorCode.INVALID_PARAM, "hidden_fields 须为数组且不超过 10 项", 422)
+    hidden_fields = [
+        _clean(x, "隐藏字段", 32, required=False) for x in hidden_fields_raw if str(x or "").strip()
+    ]
+
+    custom_fields_raw = raw.get("custom_fields") or []
+    if not isinstance(custom_fields_raw, list) or len(custom_fields_raw) > 8:
+        raise ApiError(ErrorCode.INVALID_PARAM, "自定义字段须为数组且不超过 8 项", 422)
+    custom_fields: List[Dict[str, Any]] = []
+    for item in custom_fields_raw:
+        if not isinstance(item, dict):
+            raise ApiError(ErrorCode.INVALID_PARAM, "自定义字段条目必须是对象", 422)
+        custom_fields.append({
+            "label": _clean(item.get("label"), "字段名", 32, required=False),
+            "value": _clean(item.get("value"), "字段值", 160, required=False),
+            "show_label": bool(item.get("show_label", True)),
+            "visible": bool(item.get("visible", True)),
+        })
+
+    hidden_sections_raw = raw.get("hidden_sections") or []
+    if not isinstance(hidden_sections_raw, list) or len(hidden_sections_raw) > 20:
+        raise ApiError(ErrorCode.INVALID_PARAM, "hidden_sections 须为数组且不超过 20 项", 422)
+    hidden_sections = [
+        _clean(x, "隐藏模块", 48, required=False) for x in hidden_sections_raw if str(x or "").strip()
+    ]
+
+    section_order_raw = raw.get("section_order") or []
+    if not isinstance(section_order_raw, list) or len(section_order_raw) > 20:
+        raise ApiError(ErrorCode.INVALID_PARAM, "section_order 须为数组且不超过 20 项", 422)
+    section_order = [
+        _clean(x, "模块顺序", 48, required=False) for x in section_order_raw if str(x or "").strip()
+    ]
+
+    custom_sections_raw = raw.get("custom_sections") or []
+    if not isinstance(custom_sections_raw, list) or len(custom_sections_raw) > 5:
+        raise ApiError(ErrorCode.INVALID_PARAM, "自定义模块须为数组且不超过 5 个", 422)
+    custom_sections: List[Dict[str, Any]] = []
+    for sec in custom_sections_raw:
+        if not isinstance(sec, dict):
+            raise ApiError(ErrorCode.INVALID_PARAM, "自定义模块必须是对象", 422)
+        sec_id = _clean(sec.get("id"), "自定义模块 ID", 40)
+        sec_title = _clean(sec.get("title"), "自定义模块标题", 40)
+        sec_items_raw = sec.get("items") or []
+        if not isinstance(sec_items_raw, list) or len(sec_items_raw) > 8:
+            raise ApiError(ErrorCode.INVALID_PARAM, "自定义模块条目不超过 8 项", 422)
+        sec_items: List[Dict[str, str]] = []
+        for it in sec_items_raw:
+            if not isinstance(it, dict):
+                raise ApiError(ErrorCode.INVALID_PARAM, "自定义模块条目必须是对象", 422)
+            sec_items.append({
+                "title": _clean(it.get("title"), "条目标题", 80, required=False),
+                "subtitle": _clean(it.get("subtitle"), "副标题", 60, required=False),
+                "period": _clean(it.get("period"), "起止时间", 60, required=False),
+                "description": _clean(it.get("description"), "条目描述", 400, required=False),
+            })
+        custom_sections.append({
+            "id": sec_id,
+            "title": sec_title,
+            "visible": bool(sec.get("visible", True)),
+            "items": sec_items,
+        })
+
     return {
         "title": title,
         "summary": summary,
@@ -304,6 +403,13 @@ def validate_resume_payload(raw: Any) -> Dict[str, Any]:
         "internships": internships,
         "self_review": _clean(raw.get("self_review"), "自我评价",
                               SELF_REVIEW_MAX, required=False),
+        "basic_layout": basic_layout,
+        "hide_photo": hide_photo,
+        "hidden_fields": hidden_fields,
+        "custom_fields": custom_fields,
+        "hidden_sections": hidden_sections,
+        "section_order": section_order,
+        "custom_sections": custom_sections,
     }
 
 
@@ -313,21 +419,51 @@ def render_html(title: str, summary: str, skills: List[str],
                 github: str = "", photo: str = "", theme: str = "blue",
                 education_items: Optional[List[Dict[str, str]]] = None,
                 internships: Optional[List[Dict[str, str]]] = None,
-                self_review: str = "") -> str:
+                self_review: str = "",
+                basic_layout: str = "right",
+                hide_photo: bool = False,
+                hidden_fields: Optional[List[str]] = None,
+                custom_fields: Optional[List[Dict[str, Any]]] = None,
+                hidden_sections: Optional[List[str]] = None,
+                section_order: Optional[List[str]] = None,
+                custom_sections: Optional[List[Dict[str, Any]]] = None) -> str:
     """固定 A4 单页模板（纯 HTML + CSS，无模板引擎依赖）。
 
-    魔方风格：顶部姓名 + 联系方式 + 头像，章节左侧色条 + 右侧时间；
-    字段缺失时降级到旧字段，保证旧简历照常渲染。
+    魔方风格：支持左/中/右头部布局、头像显隐、基础/自定义字段显隐、
+    模块排序/隐藏与自定义模块；字段缺失时降级到旧字段，保证旧简历照常渲染。
     """
     esc = html.escape
     accent = _THEME_COLORS.get(theme, _THEME_COLORS["blue"])
-    display_name = name or title
+    hf = set(hidden_fields or [])
+    hs = set(hidden_sections or [])
+    layout = basic_layout if basic_layout in BASIC_LAYOUT_OPTIONS else "right"
 
-    contact_parts = [part for part in (phone, email, github) if part]
+    display_name = "" if "name" in hf else (name or title)
+    subtitle_text = "" if ("title" in hf or not name or not title or title == name) else title
+
+    contact_parts: List[str] = []
+    if phone and "phone" not in hf:
+        contact_parts.append(phone)
+    if email and "email" not in hf:
+        contact_parts.append(email)
+    if github and "github" not in hf:
+        contact_parts.append(github)
+    for cf in (custom_fields or []):
+        if not cf.get("visible", True):
+            continue
+        val = str(cf.get("value", "")).strip()
+        lbl = str(cf.get("label", "")).strip()
+        if not val:
+            continue
+        if cf.get("show_label", True) and lbl:
+            contact_parts.append(f"{lbl}：{val}")
+        else:
+            contact_parts.append(val)
+
     contact_html = " ｜ ".join(esc(part) for part in contact_parts)
     photo_html = (
         f'<img class="photo" src="{esc(photo, quote=True)}" alt="头像">'
-        if photo else ""
+        if (photo and not hide_photo) else ""
     )
 
     def section(title_text: str, body: str) -> str:
@@ -387,6 +523,67 @@ def render_html(title: str, summary: str, skills: List[str],
     review_body = ("<p>" + esc(self_review).replace("\n", "<br>") + "</p>"
                    if self_review else "")
 
+    intro_body = (
+        '<div class="summary-box"><p>' + esc(summary).replace("\n", "<br>") + '</p></div>'
+        if summary else ""
+    )
+
+    section_map: Dict[str, str] = {
+        "intro": section("个人简介", intro_body),
+        "edu": section("教育经历", edu_body),
+        "intern": section("实习经历", intern_body),
+        "project": section("项目经历", project_body),
+        "skill": section("专业技能", skill_body),
+        "review": section("自我评价", review_body),
+    }
+    custom_keys: List[str] = []
+    for sec in (custom_sections or []):
+        sec_id = str(sec.get("id", "")).strip()
+        sec_title = str(sec.get("title", "")).strip()
+        if not sec_id or not sec_title:
+            continue
+        custom_keys.append(sec_id)
+        if not sec.get("visible", True) or sec_id in hs:
+            continue
+        sec_body = "".join(
+            '<div class="item">'
+            '<div class="row"><strong>' + esc(str(it.get("title", ""))) + '</strong>'
+            '<span class="period">' + esc(str(it.get("period", ""))) + '</span></div>'
+            + ('<div class="meta">' + esc(str(it.get("subtitle", ""))) + '</div>' if it.get("subtitle") else "")
+            + ('<p>' + esc(str(it.get("description", ""))).replace("\n", "<br>") + '</p>' if it.get("description") else "")
+            + '</div>'
+            for it in (sec.get("items") or [])
+            if any(str(it.get(k, "")).strip() for k in ("title", "subtitle", "period", "description"))
+        )
+        section_map[sec_id] = section(sec_title, sec_body)
+
+    ordered_keys: List[str] = []
+    for key in (section_order or []):
+        if key not in ordered_keys:
+            ordered_keys.append(key)
+    for key in list(DEFAULT_SECTION_ORDER) + custom_keys:
+        if key not in ordered_keys:
+            ordered_keys.append(key)
+
+    sections_html = "\n".join(
+        section_map[k] for k in ordered_keys
+        if k in section_map and k not in hs and section_map[k]
+    )
+
+    info_block = (
+        '<div class="header-info">'
+        + (f'<div class="name">{esc(display_name)}</div>' if display_name else "")
+        + (f'<div class="subtitle">{esc(subtitle_text)}</div>' if subtitle_text else "")
+        + (f'<div class="contact">{contact_html}</div>' if contact_html else "")
+        + '</div>'
+    )
+    if layout == "left":
+        header_inner = photo_html + info_block
+    elif layout == "center":
+        header_inner = photo_html + info_block
+    else:
+        header_inner = info_block + photo_html
+
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <title>{esc(title)}</title>
@@ -395,12 +592,16 @@ def render_html(title: str, summary: str, skills: List[str],
   * {{ box-sizing: border-box; }}
   body {{ --accent: {accent}; font-family: "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
          font-size: 9.5pt; line-height: 1.4; color: #1f2937; margin: 0; }}
-  .header {{ display: flex; justify-content: space-between; align-items: flex-start;
+  .header {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 4mm;
              border-bottom: 2px solid var(--accent); padding-bottom: 2.5mm;
              margin-bottom: 3mm; }}
+  .header.layout-left {{ justify-content: flex-start; }}
+  .header.layout-center {{ flex-direction: column; align-items: center; text-align: center; }}
+  .header-info {{ flex: 1; min-width: 0; }}
   .name {{ font-size: 17pt; font-weight: 700; color: var(--accent); letter-spacing: 1px; }}
+  .subtitle {{ font-size: 9.5pt; color: #374151; margin-top: .8mm; font-weight: 600; }}
   .contact {{ font-size: 8.5pt; color: #4b5563; margin-top: 1.5mm; }}
-  .photo {{ width: 22mm; height: 29mm; object-fit: cover; border: 1px solid #d1d5db; }}
+  .photo {{ width: 22mm; height: 29mm; object-fit: cover; border: 1px solid #d1d5db; border-radius: 2px; flex-shrink: 0; }}
   .sec {{ margin-bottom: 2.5mm; }}
   h2 {{ font-size: 10.5pt; color: var(--accent); margin: 0 0 1.5mm;
         padding-left: 2.5mm; border-left: 3px solid var(--accent); }}
@@ -415,19 +616,10 @@ def render_html(title: str, summary: str, skills: List[str],
   .summary-box {{ border-left: 3px solid var(--accent); padding-left: 2.5mm; }}
   .muted {{ color: #6b7280; }}
 </style></head><body>
-<div class="header">
-  <div>
-    <div class="name">{esc(display_name)}</div>
-    <div class="contact">{contact_html}</div>
-  </div>
-  {photo_html}
+<div class="header layout-{layout}">
+  {header_inner}
 </div>
-{section('个人简介', '<div class="summary-box"><p>' + esc(summary).replace(chr(10), '<br>') + '</p></div>')}
-{section('教育经历', edu_body)}
-{section('实习经历', intern_body)}
-{section('项目经历', project_body)}
-{section('专业技能', skill_body)}
-{section('自我评价', review_body)}
+{sections_html}
 </body></html>"""
 
 
@@ -437,27 +629,48 @@ def estimate_pages(title: str, summary: str, skills: List[str],
                    github: str = "", photo: str = "", theme: str = "blue",
                    education_items: Optional[List[Dict[str, str]]] = None,
                    internships: Optional[List[Dict[str, str]]] = None,
-                   self_review: str = "") -> float:
+                   self_review: str = "",
+                   hidden_sections: Optional[List[str]] = None,
+                   custom_fields: Optional[List[Dict[str, Any]]] = None,
+                   custom_sections: Optional[List[Dict[str, Any]]] = None) -> float:
     """渲染前的保守页数估算（纯标准库），用于内容长度约束。"""
+    hs = set(hidden_sections or [])
     lines = FIXED_LAYOUT_LINES
-    lines += _wrapped_lines(summary) + 2
-    lines += (-(-len(skills) // 5) if skills else 0) + 2
-    for item in projects:
-        lines += _wrapped_lines(item["title"]) + _wrapped_lines(
-            item.get("description", "")
-        ) + 2
-    lines += _wrapped_lines(education) + 1
-    # RESUME-UI-01 新增字段计入行数
+    if "intro" not in hs:
+        lines += _wrapped_lines(summary) + 2
+    if "skill" not in hs:
+        lines += (-(-len(skills) // 5) if skills else 0) + 2
+    if "project" not in hs:
+        for item in projects:
+            lines += _wrapped_lines(item["title"]) + _wrapped_lines(
+                item.get("description", "")
+            ) + 2
+    if "edu" not in hs:
+        lines += _wrapped_lines(education) + 1
+        for item in (education_items or []):
+            lines += _wrapped_lines(item.get("school", "")) + _wrapped_lines(
+                item.get("description", "")
+            ) + 2
     lines += 2 if (name or phone or email or github or photo) else 0
-    for item in (education_items or []):
-        lines += _wrapped_lines(item.get("school", "")) + _wrapped_lines(
-            item.get("description", "")
-        ) + 2
-    for item in (internships or []):
-        lines += _wrapped_lines(item.get("company", "")) + _wrapped_lines(
-            item.get("description", "")
-        ) + 2
-    lines += _wrapped_lines(self_review)
+    visible_cf = [c for c in (custom_fields or []) if c.get("visible", True) and c.get("value")]
+    if visible_cf:
+        lines += max(1, -(-len(visible_cf) // 3))
+    if "intern" not in hs:
+        for item in (internships or []):
+            lines += _wrapped_lines(item.get("company", "")) + _wrapped_lines(
+                item.get("description", "")
+            ) + 2
+    if "review" not in hs:
+        lines += _wrapped_lines(self_review)
+    for sec in (custom_sections or []):
+        sec_id = str(sec.get("id", ""))
+        if not sec.get("visible", True) or sec_id in hs:
+            continue
+        lines += 2
+        for it in (sec.get("items") or []):
+            lines += _wrapped_lines(str(it.get("title", ""))) + _wrapped_lines(
+                str(it.get("description", ""))
+            ) + 2
     return round(lines / LINES_PER_PAGE, 2)
 
 
@@ -559,6 +772,13 @@ class ResumeService:
             education_items=[dict(item) for item in raw.get("education_items", [])],
             internships=[dict(item) for item in raw.get("internships", [])],
             self_review=str(raw.get("self_review", "")),
+            basic_layout=str(raw.get("basic_layout", "right") or "right"),
+            hide_photo=bool(raw.get("hide_photo", False)),
+            hidden_fields=list(raw.get("hidden_fields", [])),
+            custom_fields=[dict(item) for item in raw.get("custom_fields", [])],
+            hidden_sections=list(raw.get("hidden_sections", [])),
+            section_order=list(raw.get("section_order", [])),
+            custom_sections=[dict(sec) for sec in raw.get("custom_sections", [])],
         )
 
     def create(self, raw: Any, principal: Principal) -> Dict[str, Any]:
@@ -571,6 +791,9 @@ class ResumeService:
             github=data["github"], photo=data["photo"], theme=data["theme"],
             education_items=data["education_items"],
             internships=data["internships"], self_review=data["self_review"],
+            hidden_sections=data["hidden_sections"],
+            custom_fields=data["custom_fields"],
+            custom_sections=data["custom_sections"],
         )
         if pages > MAX_PAGE_LIMIT:
             raise ApiError(
@@ -614,6 +837,9 @@ class ResumeService:
             github=data["github"], photo=data["photo"], theme=data["theme"],
             education_items=data["education_items"],
             internships=data["internships"], self_review=data["self_review"],
+            hidden_sections=data["hidden_sections"],
+            custom_fields=data["custom_fields"],
+            custom_sections=data["custom_sections"],
         )
         if pages > MAX_PAGE_LIMIT:
             raise ApiError(
@@ -650,6 +876,9 @@ class ResumeService:
                 github=record.github, photo=record.photo, theme=record.theme,
                 education_items=record.education_items,
                 internships=record.internships, self_review=record.self_review,
+                hidden_sections=record.hidden_sections,
+                custom_fields=record.custom_fields,
+                custom_sections=record.custom_sections,
             ),
         }
 
@@ -664,6 +893,13 @@ class ResumeService:
             github=record["github"], photo=record["photo"], theme=record["theme"],
             education_items=record["education_items"],
             internships=record["internships"], self_review=record["self_review"],
+            basic_layout=record.get("basic_layout", "right"),
+            hide_photo=bool(record.get("hide_photo", False)),
+            hidden_fields=record.get("hidden_fields", []),
+            custom_fields=record.get("custom_fields", []),
+            hidden_sections=record.get("hidden_sections", []),
+            section_order=record.get("section_order", []),
+            custom_sections=record.get("custom_sections", []),
         )
         return {
             "resume_id": resume_id,

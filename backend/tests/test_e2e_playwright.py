@@ -260,36 +260,24 @@ class E2EPlaywrightTest(unittest.TestCase):
         self.assertEqual(200, resp.status)
         self.assertIn("职业发展助手", page.inner_text(".brand"))
 
-        # 2) 注册
+        # 2) 注册 → 自动登录并跳转首页
         page.goto(f"{self.base_url}/register.html")
         page.fill("#account", E2E_ACCOUNT)
         page.fill("#password", E2E_PASSWORD)
+        page.fill("#confirm_password", E2E_PASSWORD)
         page.fill("#display_name", E2E_DISPLAY_NAME)
         page.select_option("#role", "student")
         page.fill("#email", "e2e_demo_01@example.com")
         page.click("#submit-btn")
-        page.wait_for_function(
-            "() => document.getElementById('msg').textContent.includes('注册成功')",
-            timeout=20_000,
-        )
-
-        # 3) 登录 → 前端既有逻辑跳转 /jobs.html
-        page.goto(f"{self.base_url}/login.html")
-        page.fill("#account", E2E_ACCOUNT)
-        page.fill("#password", E2E_PASSWORD)
-        page.click("#submit-btn")
-        page.wait_for_url("**/jobs.html", timeout=20_000)
-
-        # 4) 回到首页确认登录态（导航栏出现显示名称），截图 ①
-        page.goto(f"{self.base_url}/")
         page.wait_for_selector("#nav-user .nav-name", timeout=20_000)
+
+        # 3) 首页确认登录态（导航栏出现显示名称，左下角入口显示用户名），截图 ①
         self.assertIn(E2E_DISPLAY_NAME, page.inner_text("#nav-user"))
-        # UI-PROD-01 B：首页测试看板已移除，改为断言导航统一（登录后 7 项、无注册/登录）
         nav_items = page.locator("#site-nav a").all_inner_texts()
-        self.assertIn("我的", nav_items)
         self.assertIn("AI 简历", nav_items)
         self.assertNotIn("注册", nav_items)
         self.assertNotIn("登录", nav_items)
+        self.assertIn(E2E_DISPLAY_NAME, page.inner_text("#sidebar-foot"))
         shot_login = self._shot(SHOT_LOGIN)
 
         # 5) 生成简历：标题 + 简介 + 2 个技能 + 1 段项目经历 + 教育经历

@@ -119,30 +119,10 @@
   var RECENT_RESUMES_KEY = 'career_recent_resumes';
   var INTERVIEW_TIPS_KEY = 'career_interview_tips';
 
-  var STUDENT_STEPS = [
-    { key: 'explore', label: '1. 去向探索', href: '/explore.html' },
-    { key: 'profile', label: '2. 自评/快测', href: '/profile.html' },
-    { key: 'skills', label: '3. 差距分析', href: '/skills.html' },
-    { key: 'resume', label: '4. AI 简历', href: '/resume.html' },
-    { key: 'interview', label: '5. 模拟面试', href: '/interview.html' },
-    { key: 'me', label: '6. 工作台', href: '/me.html' }
-  ];
-
-  function renderStepper(container, activeKey) {
+  function renderStepper(container) {
     if (!container) { return; }
     container.textContent = '';
-    container.className = 'stepper';
-    container.setAttribute('aria-label', '求职流程导航');
-    var activeIdx = -1;
-    STUDENT_STEPS.forEach(function (s, i) { if (s.key === activeKey) { activeIdx = i; } });
-    STUDENT_STEPS.forEach(function (step, idx) {
-      var a = document.createElement('a');
-      a.href = step.href;
-      a.className = 'step-item'
-        + (step.key === activeKey ? ' active' : (activeIdx >= 0 && idx < activeIdx ? ' done' : ''));
-      a.textContent = step.label;
-      container.appendChild(a);
-    });
+    container.setAttribute('hidden', '');
   }
 
   function readJsonSession(key, fallback) {

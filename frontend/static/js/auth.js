@@ -24,6 +24,9 @@
         if (API.setRole && res.data.user && res.data.user.role) {
           API.setRole(res.data.user.role);
         }
+        if (API.setDisplayName && res.data.user && res.data.user.display_name) {
+          API.setDisplayName(res.data.user.display_name);
+        }
       }
       return res;
     });
@@ -105,9 +108,11 @@
       }
       var user = res.data.user || {};
       var role = res.data.role || user.role || '';
+      var displayName = user.display_name || '';
       if (API.setRole) { API.setRole(role); }
+      if (API.setDisplayName && displayName) { API.setDisplayName(displayName); }
       if (global.CareerNav && typeof global.CareerNav.render === 'function') {
-        global.CareerNav.render(role);
+        global.CareerNav.render(role, displayName);
       }
       if (slot) {
         slot.textContent = '';

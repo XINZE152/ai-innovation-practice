@@ -6,6 +6,18 @@
   <title>AI 赋能职业发展和面试指导</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search || '');
+        if (!window.sessionStorage.getItem('career_token') && params.get('home') !== '1') {
+          window.location.replace('/login.html');
+        }
+      } catch (e) {
+        window.location.replace('/login.html');
+      }
+    })();
+  </script>
 </head>
 <body class="app-shell">
   <aside class="app-sidebar" id="app-sidebar" aria-label="主导航">

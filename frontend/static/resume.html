@@ -34,9 +34,8 @@
     <main class="container">
       <div class="page-header">
         <h1 class="page-title">AI 简历工作台（A4 单页）</h1>
-        <p class="page-sub">左栏模块化编辑，右栏 A4 纸张实时预览；支持一键导入已有简历、JD 逐项体检与高清 PDF 导出。</p>
+        <p class="page-sub">左栏管理模块显隐与顺序，中栏精细编辑，右栏实时预览 A4 纸张并导出高清 PDF。</p>
       </div>
-      <div id="student-stepper"></div>
 
       <div id="interview-tips-banner" class="tips-banner" hidden>
         <div class="status-head" style="margin-bottom:4px">
@@ -102,96 +101,188 @@
 
       <form id="resume-form" autocomplete="off">
         <div class="rb-workbench">
-          <!-- 左栏：紧凑模块定位条 + 卡片式编辑表单 -->
-          <div class="rb-editor-col">
-            <nav class="rb-module-tabs" aria-label="简历模块快速定位">
-              <button class="rb-module-btn active" type="button" data-target="rb-basic">基本信息</button>
-              <button class="rb-module-btn" type="button" data-target="rb-intro">个人简介</button>
-              <button class="rb-module-btn" type="button" data-target="rb-edu">教育经历</button>
-              <button class="rb-module-btn" type="button" data-target="rb-intern">实习经历</button>
-              <button class="rb-module-btn" type="button" data-target="rb-project">项目经历</button>
-              <button class="rb-module-btn" type="button" data-target="rb-skill">专业技能</button>
-              <button class="rb-module-btn" type="button" data-target="rb-review">自我评价</button>
-              <button class="rb-module-btn" type="button" data-target="rb-theme">主题设置</button>
-            </nav>
+          <!-- 最左栏：模块布局管理 + 主题色 -->
+          <aside class="rb-sidebar-col" aria-label="模块布局管理">
+            <section class="rb-side-card">
+              <div class="rb-side-title">
+                <span>模块布局</span>
+                <span class="muted" style="font-size:11px;font-weight:400">可隐藏 / 排序 / 增删</span>
+              </div>
+              <div class="rb-mod-list" id="mod-list"></div>
+              <button class="rb-add-mod-btn" type="button" id="toggle-add-mod-btn">+ 添加模块</button>
+              <div class="rb-add-mod-box" id="add-mod-box" hidden>
+                <div id="restore-mod-wrap" hidden>
+                  <div class="muted" style="font-size:12px;margin-bottom:6px">恢复已删内置模块</div>
+                  <div class="rb-restore-chips" id="restore-mod-chips"></div>
+                </div>
+                <div>
+                  <label for="new-mod-title" style="margin-top:0;font-size:12px">新建自定义模块</label>
+                  <input id="new-mod-title" type="text" maxlength="40" placeholder="如：获奖经历 / 校园经历">
+                </div>
+                <div style="display:flex;gap:6px">
+                  <button class="primary" type="button" id="confirm-add-mod-btn" style="flex:1;margin-top:0;padding:6px 10px;font-size:12px">创建模块</button>
+                  <button class="ghost" type="button" id="cancel-add-mod-btn" style="padding:6px 10px;font-size:12px">取消</button>
+                </div>
+              </div>
+            </section>
 
-            <section class="rb-editor">
-              <div class="rb-panel" id="rb-basic">
+            <section class="rb-side-card" id="rb-theme">
+              <div class="rb-side-title">
+                <span>主题色</span>
+                <span class="muted" style="font-size:11px;font-weight:400">同步 PDF</span>
+              </div>
+              <div class="rb-theme-swatches" id="theme-swatches"></div>
+            </section>
+          </aside>
+
+          <!-- 中栏：卡片式编辑表单 -->
+          <div class="rb-editor-col">
+            <section class="rb-editor" id="rb-editor-panels">
+              <!-- 基本信息（固定首位） -->
+              <div class="rb-panel" id="rb-basic" data-mod="basic">
                 <div class="rb-panel-head">
                   <h3>基本信息</h3>
-                  <span class="muted">姓名、联系方式与头像</span>
+                  <span class="muted">布局、头像、基础与自定义字段</span>
                 </div>
-                <label for="resume-id">已有简历 ID（可选，用于载入 / 编辑）</label>
-                <div class="row">
+
+                <label for="resume-id" style="margin-top:0">已有简历 ID（可选，用于载入 / 编辑）</label>
+                <div class="row" style="margin-bottom:12px">
                   <input id="resume-id" type="text" maxlength="32" placeholder="可留空，新建时自动生成">
                   <button class="ghost" type="button" id="load-btn" style="flex:0 0 auto">载入</button>
                 </div>
+
+                <label style="margin-top:0">头部布局</label>
+                <div class="rb-layout-group" id="basic-layout-group">
+                  <button type="button" class="rb-layout-btn" data-layout="left">左图右文</button>
+                  <button type="button" class="rb-layout-btn" data-layout="center">居中排版</button>
+                  <button type="button" class="rb-layout-btn active" data-layout="right">左文右图</button>
+                </div>
+
+                <div class="rb-avatar-card">
+                  <div class="rb-avatar-head">
+                    <span>头像</span>
+                    <div class="rb-mod-actions">
+                      <button type="button" class="rb-icon-btn" id="photo-visibility-btn" title="隐藏/显示头像" aria-label="隐藏或显示头像"></button>
+                      <button type="button" class="rb-icon-btn danger" id="photo-clear" title="移除头像" aria-label="移除头像" hidden></button>
+                    </div>
+                  </div>
+                  <div class="rb-avatar-body">
+                    <button type="button" class="rb-avatar-trigger" id="photo-trigger" title="点击上传或更换头像">
+                      <img id="photo-preview" class="rb-photo" alt="头像预览" hidden>
+                      <span id="photo-placeholder">点击上传</span>
+                    </button>
+                    <div style="flex:1;min-width:0">
+                      <input id="photo-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                      <div class="muted" style="font-size:12px;line-height:1.5">支持 PNG / JPG / WebP，大小 ≤ 2MB。点击左侧预览框即可上传或更换，可随时隐藏。</div>
+                    </div>
+                  </div>
+                </div>
+
                 <div class="row">
                   <div>
                     <label for="name">姓名</label>
-                    <input id="name" type="text" maxlength="40" placeholder="例如 张新洋">
+                    <div class="rb-field-row">
+                      <input id="name" type="text" maxlength="40" placeholder="例如 张新洋">
+                      <button type="button" class="rb-icon-btn field-eye-btn" data-field="name" title="隐藏/显示姓名" aria-label="隐藏或显示姓名"></button>
+                    </div>
                   </div>
                   <div>
-                    <label for="title">简历标题</label>
-                    <input id="title" type="text" maxlength="80" placeholder="例如 张三 - AI 算法实习生">
+                    <label for="title">简历标题 / 求职意向</label>
+                    <div class="rb-field-row">
+                      <input id="title" type="text" maxlength="80" placeholder="例如 张三 - AI 算法实习生">
+                      <button type="button" class="rb-icon-btn field-eye-btn" data-field="title" title="隐藏/显示标题" aria-label="隐藏或显示标题"></button>
+                    </div>
                   </div>
                 </div>
                 <div class="row">
                   <div>
                     <label for="phone">电话</label>
-                    <input id="phone" type="text" maxlength="40" placeholder="例如 13800000000">
+                    <div class="rb-field-row">
+                      <input id="phone" type="text" maxlength="40" placeholder="例如 13800000000">
+                      <button type="button" class="rb-icon-btn field-eye-btn" data-field="phone" title="隐藏/显示电话" aria-label="隐藏或显示电话"></button>
+                    </div>
                   </div>
                   <div>
                     <label for="email">邮箱</label>
-                    <input id="email" type="text" maxlength="120" placeholder="例如 name@example.com">
+                    <div class="rb-field-row">
+                      <input id="email" type="text" maxlength="120" placeholder="例如 name@example.com">
+                      <button type="button" class="rb-icon-btn field-eye-btn" data-field="email" title="隐藏/显示邮箱" aria-label="隐藏或显示邮箱"></button>
+                    </div>
                   </div>
                 </div>
                 <label for="github">GitHub / 个人主页</label>
-                <input id="github" type="text" maxlength="200" placeholder="例如 https://github.com/username">
-                <label for="photo-file">头像（可选，PNG / JPG / WebP，≤2MB）</label>
-                <input id="photo-file" type="file" accept="image/png,image/jpeg,image/webp">
-                <img id="photo-preview" class="rb-photo" alt="头像预览" hidden>
-                <button class="link-btn" type="button" id="photo-clear" hidden>移除头像</button>
+                <div class="rb-field-row">
+                  <input id="github" type="text" maxlength="200" placeholder="例如 https://github.com/username">
+                  <button type="button" class="rb-icon-btn field-eye-btn" data-field="github" title="隐藏/显示个人主页" aria-label="隐藏或显示个人主页"></button>
+                </div>
+
+                <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--color-border-subtle)">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+                    <strong style="font-size:13px">自定义字段</strong>
+                    <button class="ghost" type="button" id="add-custom-field-btn" style="padding:4px 10px;font-size:12px">+ 添加自定义字段</button>
+                  </div>
+                  <div class="rb-custom-field-list" id="custom-field-list"></div>
+                </div>
               </div>
 
-              <div class="rb-panel" id="rb-intro">
+              <!-- 个人简介 -->
+              <div class="rb-panel" id="rb-intro" data-mod="intro">
                 <div class="rb-panel-head">
-                  <h3>个人简介</h3>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <h3>个人简介</h3>
+                    <span class="rb-hidden-badge" data-badge="intro" hidden>已隐藏</span>
+                  </div>
                   <span class="muted">突出方向与代表成果</span>
                 </div>
                 <label for="summary">简介内容</label>
                 <textarea id="summary" maxlength="400" placeholder="一句话说明专业背景、方向与代表成果"></textarea>
               </div>
 
-              <div class="rb-panel" id="rb-edu">
+              <!-- 教育经历 -->
+              <div class="rb-panel" id="rb-edu" data-mod="edu">
                 <div class="rb-panel-head">
-                  <h3>教育经历</h3>
-                  <button class="ghost" type="button" id="add-edu-btn">新增结构化教育</button>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <h3>教育经历</h3>
+                    <span class="rb-hidden-badge" data-badge="edu" hidden>已隐藏</span>
+                  </div>
+                  <button class="ghost" type="button" id="add-edu-btn">+ 新增教育</button>
                 </div>
                 <label for="education">教育经历（文字版，兼容旧简历）</label>
                 <input id="education" type="text" maxlength="120" placeholder="例如 中国计量大学 人工智能 本科 2023-2027">
                 <div id="edu-list"></div>
               </div>
 
-              <div class="rb-panel" id="rb-intern">
+              <!-- 实习经历 -->
+              <div class="rb-panel" id="rb-intern" data-mod="intern">
                 <div class="rb-panel-head">
-                  <h3>实习经历</h3>
-                  <button class="ghost" type="button" id="add-intern-btn">新增实习</button>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <h3>实习经历</h3>
+                    <span class="rb-hidden-badge" data-badge="intern" hidden>已隐藏</span>
+                  </div>
+                  <button class="ghost" type="button" id="add-intern-btn">+ 新增实习</button>
                 </div>
                 <div id="intern-list"></div>
               </div>
 
-              <div class="rb-panel" id="rb-project">
+              <!-- 项目经历 -->
+              <div class="rb-panel" id="rb-project" data-mod="project">
                 <div class="rb-panel-head">
-                  <h3>项目经历</h3>
-                  <button class="ghost" type="button" id="add-project-btn">新增项目</button>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <h3>项目经历</h3>
+                    <span class="rb-hidden-badge" data-badge="project" hidden>已隐藏</span>
+                  </div>
+                  <button class="ghost" type="button" id="add-project-btn">+ 新增项目</button>
                 </div>
                 <div id="project-list"></div>
               </div>
 
-              <div class="rb-panel" id="rb-skill">
+              <!-- 专业技能 -->
+              <div class="rb-panel" id="rb-skill" data-mod="skill">
                 <div class="rb-panel-head">
-                  <h3>专业技能</h3>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <h3>专业技能</h3>
+                    <span class="rb-hidden-badge" data-badge="skill" hidden>已隐藏</span>
+                  </div>
                   <span class="muted">建议按熟练度排序</span>
                 </div>
                 <label for="skill-input">技能标签（逐个添加）</label>
@@ -202,21 +293,20 @@
                 <ul class="list" id="skill-list"></ul>
               </div>
 
-              <div class="rb-panel" id="rb-review">
+              <!-- 自我评价 -->
+              <div class="rb-panel" id="rb-review" data-mod="review">
                 <div class="rb-panel-head">
-                  <h3>自我评价</h3>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <h3>自我评价</h3>
+                    <span class="rb-hidden-badge" data-badge="review" hidden>已隐藏</span>
+                  </div>
                 </div>
                 <label for="self_review">自评内容</label>
                 <textarea id="self_review" maxlength="600" placeholder="例如 学习能力强，具备良好的团队协作与文档习惯"></textarea>
               </div>
 
-              <div class="rb-panel" id="rb-theme">
-                <div class="rb-panel-head">
-                  <h3>主题设置</h3>
-                  <span class="muted">同时影响预览与 PDF 导出</span>
-                </div>
-                <div class="rb-theme-swatches" id="theme-swatches"></div>
-              </div>
+              <!-- 自定义模块容器 -->
+              <div id="custom-sections-container" style="display:flex;flex-direction:column;gap:var(--space-4)"></div>
 
               <div class="rb-save-bar">
                 <button class="primary" type="submit" id="save-btn" style="margin-top:0">保存简历</button>
@@ -241,7 +331,7 @@
                 <iframe id="resume-preview" title="简历预览"></iframe>
               </div>
               <div class="rb-preview-foot">
-                <p class="muted" id="page-info">尚未生成预览。</p>
+                <p class="muted" id="page-info">编辑任意内容即可实时预览。</p>
                 <span class="muted">预览与导出的 PDF 版式完全一致</span>
               </div>
             </div>
@@ -259,24 +349,466 @@
     (function () {
       'use strict';
       var API = window.CareerAPI, Auth = window.CareerAuth;
+      var SVG_NS = 'http://www.w3.org/2000/svg';
       var THEMES = [
         {key: 'blue', color: '#2563eb'}, {key: 'teal', color: '#0d9488'},
         {key: 'purple', color: '#7c3aed'}, {key: 'amber', color: '#d97706'},
         {key: 'rose', color: '#e11d48'}, {key: 'gray', color: '#4b5563'}
       ];
+      var THEME_MAP = {
+        blue: '#2563eb', teal: '#0d9488', purple: '#7c3aed',
+        amber: '#d97706', rose: '#e11d48', gray: '#4b5563'
+      };
+      var BUILTIN_MODULES = [
+        { key: 'intro', label: '个人简介', panelId: 'rb-intro' },
+        { key: 'edu', label: '教育经历', panelId: 'rb-edu' },
+        { key: 'intern', label: '实习经历', panelId: 'rb-intern' },
+        { key: 'project', label: '项目经历', panelId: 'rb-project' },
+        { key: 'skill', label: '专业技能', panelId: 'rb-skill' },
+        { key: 'review', label: '自我评价', panelId: 'rb-review' }
+      ];
+      var DEFAULT_ORDER = BUILTIN_MODULES.map(function (m) { return m.key; });
+
       var skills = [], projects = [], educationItems = [], internships = [];
+      var customFields = [], customSections = [];
+      var hiddenFields = [], hiddenSections = [], deletedBuiltins = [];
+      var sectionOrder = DEFAULT_ORDER.slice();
+      var basicLayout = 'right', hidePhoto = false, activeMod = 'basic';
       var currentId = '', theme = 'blue', photoData = '';
+      var previewTimer = null;
 
       var msgEl = document.getElementById('msg');
       var pdfMsgEl = document.getElementById('pdf-result');
       var pageInfoEl = document.getElementById('page-info');
       var frame = document.getElementById('resume-preview');
 
+      /* ---------- SVG 图标辅助（零 innerHTML） ---------- */
+      function makeSvgIcon(type) {
+        var svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '14');
+        svg.setAttribute('height', '14');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        var paths = {
+          eye: ['M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
+          eyeOff: ['M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94', 'M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19', 'M1 1l22 22'],
+          trash: ['M3 6h18', 'M19 6l-1 14H6L5 6', 'M10 11v6', 'M14 11v6', 'M9 6V4h6v2'],
+          up: ['M18 15l-6-6-6 6'],
+          down: ['M6 9l6 6 6-6']
+        };
+        (paths[type] || []).forEach(function (d) {
+          var p = document.createElementNS(SVG_NS, 'path');
+          p.setAttribute('d', d);
+          svg.appendChild(p);
+        });
+        return svg;
+      }
+
+      function setIconBtn(btn, type) {
+        if (!btn) { return; }
+        btn.textContent = '';
+        btn.appendChild(makeSvgIcon(type));
+      }
+
       function setText(id, value) {
         var el = document.getElementById(id);
         if (el) { el.value = value || ''; }
       }
 
+      /* ---------- 年月区间选择器 + 至今开关（零依赖） ---------- */
+      function parsePeriod(str) {
+        var raw = String(str || '').trim();
+        var out = { sy: '', sm: '', ey: '', em: '', present: false };
+        if (!raw) { return out; }
+        var presentRe = /(至今|现在|present|now)/i;
+        if (presentRe.test(raw)) { out.present = true; }
+        var parts = raw.split(/\s*[-–—~至到]\s*/);
+        function parseYM(token) {
+          var m = String(token || '').match(/(\d{4})(?:[./年-](\d{1,2}))?/);
+          if (!m) { return { y: '', m: '' }; }
+          var mo = m[2] ? String(parseInt(m[2], 10)).padStart(2, '0') : '';
+          return { y: m[1], m: mo };
+        }
+        if (parts[0]) {
+          var s = parseYM(parts[0]);
+          out.sy = s.y; out.sm = s.m;
+        }
+        if (parts[1] && !out.present) {
+          var e = parseYM(parts[1]);
+          out.ey = e.y; out.em = e.m;
+        }
+        return out;
+      }
+
+      function formatPeriod(st) {
+        var start = st.sy ? (st.sm ? st.sy + '/' + st.sm : st.sy) : '';
+        if (!start && !st.ey && !st.present) { return ''; }
+        if (st.present) { return start ? start + ' - 至今' : '至今'; }
+        var end = st.ey ? (st.em ? st.ey + '/' + st.em : st.ey) : '';
+        if (start && end) { return start + ' - ' + end; }
+        return start || end;
+      }
+
+      function buildPeriodPicker(initialValue, onChange) {
+        var st = parsePeriod(initialValue);
+        var wrap = document.createElement('div');
+        wrap.className = 'rb-period-wrap';
+
+        function makeYearSelect(val, placeholder) {
+          var sel = document.createElement('select');
+          var ph = document.createElement('option');
+          ph.value = ''; ph.textContent = placeholder;
+          sel.appendChild(ph);
+          for (var y = 2030; y >= 2010; y -= 1) {
+            var opt = document.createElement('option');
+            opt.value = String(y); opt.textContent = y + '年';
+            if (String(y) === val) { opt.selected = true; }
+            sel.appendChild(opt);
+          }
+          return sel;
+        }
+
+        function makeMonthSelect(val) {
+          var sel = document.createElement('select');
+          var ph = document.createElement('option');
+          ph.value = ''; ph.textContent = '月';
+          sel.appendChild(ph);
+          for (var m = 1; m <= 12; m += 1) {
+            var mm = String(m).padStart(2, '0');
+            var opt = document.createElement('option');
+            opt.value = mm; opt.textContent = m + '月';
+            if (mm === val) { opt.selected = true; }
+            sel.appendChild(opt);
+          }
+          return sel;
+        }
+
+        var startBox = document.createElement('span'); startBox.className = 'rb-ym-box';
+        var sySel = makeYearSelect(st.sy, '开始年');
+        var smSel = makeMonthSelect(st.sm);
+        startBox.appendChild(sySel); startBox.appendChild(smSel);
+
+        var sep = document.createElement('span'); sep.className = 'rb-ym-sep'; sep.textContent = '-';
+
+        var endBox = document.createElement('span'); endBox.className = 'rb-ym-box';
+        var eySel = makeYearSelect(st.ey, '结束年');
+        var emSel = makeMonthSelect(st.em);
+        endBox.appendChild(eySel); endBox.appendChild(emSel);
+
+        var presentLabel = document.createElement('label'); presentLabel.className = 'rb-present-label';
+        var presentCb = document.createElement('input'); presentCb.type = 'checkbox'; presentCb.checked = st.present;
+        presentLabel.appendChild(presentCb);
+        presentLabel.appendChild(document.createTextNode('至今'));
+
+        function syncEndDisabled() {
+          eySel.disabled = presentCb.checked;
+          emSel.disabled = presentCb.checked;
+        }
+        function emit() {
+          st.sy = sySel.value; st.sm = smSel.value;
+          st.ey = eySel.value; st.em = emSel.value;
+          st.present = presentCb.checked;
+          syncEndDisabled();
+          onChange(formatPeriod(st));
+          scheduleLocalPreview();
+        }
+        sySel.addEventListener('change', emit);
+        smSel.addEventListener('change', emit);
+        eySel.addEventListener('change', emit);
+        emSel.addEventListener('change', emit);
+        presentCb.addEventListener('change', emit);
+        syncEndDisabled();
+
+        wrap.appendChild(startBox);
+        wrap.appendChild(sep);
+        wrap.appendChild(endBox);
+        wrap.appendChild(presentLabel);
+        return wrap;
+      }
+
+      /* ---------- 左侧模块管理栏（显隐 / 排序 / 增删） ---------- */
+      function getBuiltinMeta(key) {
+        for (var i = 0; i < BUILTIN_MODULES.length; i += 1) {
+          if (BUILTIN_MODULES[i].key === key) { return BUILTIN_MODULES[i]; }
+        }
+        return null;
+      }
+
+      function getCustomMeta(key) {
+        for (var i = 0; i < customSections.length; i += 1) {
+          if (customSections[i].id === key) { return customSections[i]; }
+        }
+        return null;
+      }
+
+      function isSectionHidden(key) {
+        return hiddenSections.indexOf(key) >= 0;
+      }
+
+      function toggleSectionHidden(key) {
+        var idx = hiddenSections.indexOf(key);
+        if (idx >= 0) { hiddenSections.splice(idx, 1); }
+        else { hiddenSections.push(key); }
+        var cSec = getCustomMeta(key);
+        if (cSec) { cSec.visible = !isSectionHidden(key); }
+        renderModuleSidebar();
+        syncPanelsVisibilityAndOrder();
+        scheduleLocalPreview();
+      }
+
+      function deleteSection(key) {
+        var cIdx = -1;
+        for (var i = 0; i < customSections.length; i += 1) {
+          if (customSections[i].id === key) { cIdx = i; break; }
+        }
+        if (cIdx >= 0) {
+          customSections.splice(cIdx, 1);
+          sectionOrder = sectionOrder.filter(function (k) { return k !== key; });
+          hiddenSections = hiddenSections.filter(function (k) { return k !== key; });
+          renderCustomSections();
+        } else {
+          if (deletedBuiltins.indexOf(key) < 0) { deletedBuiltins.push(key); }
+          if (hiddenSections.indexOf(key) < 0) { hiddenSections.push(key); }
+        }
+        renderModuleSidebar();
+        syncPanelsVisibilityAndOrder();
+        scheduleLocalPreview();
+      }
+
+      function restoreBuiltinSection(key) {
+        deletedBuiltins = deletedBuiltins.filter(function (k) { return k !== key; });
+        hiddenSections = hiddenSections.filter(function (k) { return k !== key; });
+        if (sectionOrder.indexOf(key) < 0) { sectionOrder.push(key); }
+        renderModuleSidebar();
+        syncPanelsVisibilityAndOrder();
+        scheduleLocalPreview();
+      }
+
+      function moveSection(key, delta) {
+        var visibleKeys = sectionOrder.filter(function (k) { return deletedBuiltins.indexOf(k) < 0; });
+        var pos = visibleKeys.indexOf(key);
+        var nextPos = pos + delta;
+        if (pos < 0 || nextPos < 0 || nextPos >= visibleKeys.length) { return; }
+        var aIdx = sectionOrder.indexOf(visibleKeys[pos]);
+        var bIdx = sectionOrder.indexOf(visibleKeys[nextPos]);
+        var tmp = sectionOrder[aIdx];
+        sectionOrder[aIdx] = sectionOrder[bIdx];
+        sectionOrder[bIdx] = tmp;
+        renderModuleSidebar();
+        syncPanelsVisibilityAndOrder();
+        scheduleLocalPreview();
+      }
+
+      function scrollToPanel(modKey) {
+        activeMod = modKey;
+        renderModuleSidebar();
+        var meta = getBuiltinMeta(modKey);
+        var targetId = modKey === 'basic' ? 'rb-basic' : (meta ? meta.panelId : 'rb-custom-' + modKey);
+        var el = document.getElementById(targetId);
+        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      }
+
+      function syncPanelsVisibilityAndOrder() {
+        var container = document.getElementById('rb-editor-panels');
+        var saveBar = container.querySelector('.rb-save-bar');
+        var customWrap = document.getElementById('custom-sections-container');
+
+        sectionOrder.forEach(function (key) {
+          var meta = getBuiltinMeta(key);
+          var panel = meta ? document.getElementById(meta.panelId) : document.getElementById('rb-custom-' + key);
+          if (!panel) { return; }
+          var isDeleted = deletedBuiltins.indexOf(key) >= 0;
+          var isHidden = isSectionHidden(key);
+          if (isDeleted) {
+            panel.setAttribute('hidden', '');
+          } else {
+            panel.removeAttribute('hidden');
+            if (isHidden) { panel.classList.add('is-hidden-panel'); }
+            else { panel.classList.remove('is-hidden-panel'); }
+          }
+          var badge = panel.querySelector('[data-badge]');
+          if (badge) {
+            if (isHidden) { badge.removeAttribute('hidden'); }
+            else { badge.setAttribute('hidden', ''); }
+          }
+          if (meta && saveBar && customWrap) {
+            container.insertBefore(panel, customWrap);
+          }
+        });
+      }
+
+      function renderModuleSidebar() {
+        var list = document.getElementById('mod-list');
+        if (!list) { return; }
+        list.textContent = '';
+
+        // 固定首位：基本信息
+        var basicCard = document.createElement('div');
+        basicCard.className = 'rb-mod-card' + (activeMod === 'basic' ? ' active' : '');
+        var basicName = document.createElement('span');
+        basicName.className = 'rb-mod-name';
+        basicName.textContent = '基本信息';
+        basicCard.appendChild(basicName);
+        basicCard.addEventListener('click', function () { scrollToPanel('basic'); });
+        list.appendChild(basicCard);
+
+        var activeKeys = sectionOrder.filter(function (k) { return deletedBuiltins.indexOf(k) < 0; });
+        activeKeys.forEach(function (key, idx) {
+          var meta = getBuiltinMeta(key);
+          var cMeta = meta ? null : getCustomMeta(key);
+          if (!meta && !cMeta) { return; }
+          var hidden = isSectionHidden(key);
+          var card = document.createElement('div');
+          card.className = 'rb-mod-card' + (activeMod === key ? ' active' : '') + (hidden ? ' is-hidden' : '');
+
+          var nameSpan = document.createElement('span');
+          nameSpan.className = 'rb-mod-name';
+          nameSpan.textContent = meta ? meta.label : cMeta.title;
+          card.appendChild(nameSpan);
+
+          var acts = document.createElement('div');
+          acts.className = 'rb-mod-actions';
+
+          var upBtn = document.createElement('button');
+          upBtn.type = 'button'; upBtn.className = 'rb-icon-btn'; upBtn.title = '上移';
+          upBtn.disabled = idx === 0;
+          setIconBtn(upBtn, 'up');
+          upBtn.addEventListener('click', function (ev) { ev.stopPropagation(); moveSection(key, -1); });
+
+          var downBtn = document.createElement('button');
+          downBtn.type = 'button'; downBtn.className = 'rb-icon-btn'; downBtn.title = '下移';
+          downBtn.disabled = idx === activeKeys.length - 1;
+          setIconBtn(downBtn, 'down');
+          downBtn.addEventListener('click', function (ev) { ev.stopPropagation(); moveSection(key, 1); });
+
+          var eyeBtn = document.createElement('button');
+          eyeBtn.type = 'button';
+          eyeBtn.className = 'rb-icon-btn' + (hidden ? ' is-off' : '');
+          eyeBtn.title = hidden ? '显示该模块' : '隐藏该模块';
+          setIconBtn(eyeBtn, hidden ? 'eyeOff' : 'eye');
+          eyeBtn.addEventListener('click', function (ev) { ev.stopPropagation(); toggleSectionHidden(key); });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button'; delBtn.className = 'rb-icon-btn danger'; delBtn.title = '删除该模块';
+          setIconBtn(delBtn, 'trash');
+          delBtn.addEventListener('click', function (ev) { ev.stopPropagation(); deleteSection(key); });
+
+          acts.appendChild(upBtn);
+          acts.appendChild(downBtn);
+          acts.appendChild(eyeBtn);
+          acts.appendChild(delBtn);
+          card.appendChild(acts);
+
+          card.addEventListener('click', function () { scrollToPanel(key); });
+          list.appendChild(card);
+        });
+
+        // 恢复已删内置模块区域
+        var restoreWrap = document.getElementById('restore-mod-wrap');
+        var restoreChips = document.getElementById('restore-mod-chips');
+        restoreChips.textContent = '';
+        if (deletedBuiltins.length) {
+          restoreWrap.removeAttribute('hidden');
+          deletedBuiltins.forEach(function (key) {
+            var meta = getBuiltinMeta(key);
+            if (!meta) { return; }
+            var btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'ghost';
+            btn.style.cssText = 'padding:4px 8px;font-size:12px';
+            btn.textContent = '+ ' + meta.label;
+            btn.addEventListener('click', function () { restoreBuiltinSection(key); });
+            restoreChips.appendChild(btn);
+          });
+        } else {
+          restoreWrap.setAttribute('hidden', '');
+        }
+      }
+
+      /* ---------- 基本信息：布局 / 头像 / 字段显隐 / 自定义字段 ---------- */
+      function renderBasicLayoutButtons() {
+        document.querySelectorAll('#basic-layout-group .rb-layout-btn').forEach(function (btn) {
+          var val = btn.getAttribute('data-layout');
+          if (val === basicLayout) { btn.classList.add('active'); }
+          else { btn.classList.remove('active'); }
+        });
+      }
+
+      function renderFieldEyes() {
+        document.querySelectorAll('.field-eye-btn').forEach(function (btn) {
+          var field = btn.getAttribute('data-field');
+          var off = hiddenFields.indexOf(field) >= 0;
+          setIconBtn(btn, off ? 'eyeOff' : 'eye');
+          if (off) { btn.classList.add('is-off'); }
+          else { btn.classList.remove('is-off'); }
+          btn.title = off ? '当前已隐藏，点击显示' : '点击隐藏该字段';
+        });
+        var photoEye = document.getElementById('photo-visibility-btn');
+        setIconBtn(photoEye, hidePhoto ? 'eyeOff' : 'eye');
+        if (hidePhoto) { photoEye.classList.add('is-off'); }
+        else { photoEye.classList.remove('is-off'); }
+        photoEye.title = hidePhoto ? '当前已隐藏头像，点击显示' : '点击隐藏头像';
+        setIconBtn(document.getElementById('photo-clear'), 'trash');
+      }
+
+      function renderCustomFields() {
+        var box = document.getElementById('custom-field-list');
+        box.textContent = '';
+        customFields.forEach(function (cf, index) {
+          var row = document.createElement('div');
+          row.className = 'rb-cf-card';
+
+          var lblInput = document.createElement('input');
+          lblInput.type = 'text'; lblInput.className = 'rb-cf-label'; lblInput.maxLength = 32;
+          lblInput.placeholder = '字段名'; lblInput.value = cf.label || '';
+          lblInput.addEventListener('input', function () { customFields[index].label = lblInput.value; scheduleLocalPreview(); });
+
+          var valInput = document.createElement('input');
+          valInput.type = 'text'; valInput.className = 'rb-cf-value'; valInput.maxLength = 160;
+          valInput.placeholder = '字段值（如：北京市朝阳区）'; valInput.value = cf.value || '';
+          valInput.addEventListener('input', function () { customFields[index].value = valInput.value; scheduleLocalPreview(); });
+
+          var showLblWrap = document.createElement('label'); showLblWrap.className = 'rb-cf-toggle';
+          var showLblCb = document.createElement('input'); showLblCb.type = 'checkbox';
+          showLblCb.checked = cf.show_label !== false;
+          showLblCb.addEventListener('change', function () { customFields[index].show_label = showLblCb.checked; scheduleLocalPreview(); });
+          showLblWrap.appendChild(showLblCb);
+          showLblWrap.appendChild(document.createTextNode('显示标签'));
+
+          var eyeBtn = document.createElement('button');
+          eyeBtn.type = 'button';
+          var isVis = cf.visible !== false;
+          eyeBtn.className = 'rb-icon-btn' + (isVis ? '' : ' is-off');
+          eyeBtn.title = isVis ? '隐藏该字段' : '显示该字段';
+          setIconBtn(eyeBtn, isVis ? 'eye' : 'eyeOff');
+          eyeBtn.addEventListener('click', function () {
+            customFields[index].visible = !(customFields[index].visible !== false);
+            renderCustomFields();
+            scheduleLocalPreview();
+          });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button'; delBtn.className = 'rb-icon-btn danger'; delBtn.title = '删除字段';
+          setIconBtn(delBtn, 'trash');
+          delBtn.addEventListener('click', function () {
+            customFields.splice(index, 1);
+            renderCustomFields();
+            scheduleLocalPreview();
+          });
+
+          row.appendChild(lblInput);
+          row.appendChild(valInput);
+          row.appendChild(showLblWrap);
+          row.appendChild(eyeBtn);
+          row.appendChild(delBtn);
+          box.appendChild(row);
+        });
+      }
+
+      /* ---------- 各内容模块渲染 ---------- */
       function renderSkills() {
         var ul = document.getElementById('skill-list');
         ul.textContent = '';
@@ -288,7 +820,7 @@
           li.appendChild(span);
           var rm = document.createElement('button');
           rm.type = 'button'; rm.className = 'link-btn'; rm.textContent = '移除';
-          rm.addEventListener('click', function () { skills.splice(index, 1); renderSkills(); });
+          rm.addEventListener('click', function () { skills.splice(index, 1); renderSkills(); scheduleLocalPreview(); });
           li.appendChild(rm);
           ul.appendChild(li);
         });
@@ -303,20 +835,20 @@
           var titleLabel = document.createElement('label'); titleLabel.textContent = '项目名称'; wrap.appendChild(titleLabel);
           var titleInput = document.createElement('input'); titleInput.type = 'text'; titleInput.maxLength = 80;
           titleInput.value = item.title || '';
-          titleInput.addEventListener('input', function () { projects[index].title = titleInput.value; });
+          titleInput.addEventListener('input', function () { projects[index].title = titleInput.value; scheduleLocalPreview(); });
           wrap.appendChild(titleInput);
-          var periodLabel = document.createElement('label'); periodLabel.textContent = '时间（可选）'; wrap.appendChild(periodLabel);
-          var periodInput = document.createElement('input'); periodInput.type = 'text'; periodInput.maxLength = 60;
-          periodInput.value = item.period || '';
-          periodInput.addEventListener('input', function () { projects[index].period = periodInput.value; });
-          wrap.appendChild(periodInput);
+
+          var periodLabel = document.createElement('label'); periodLabel.textContent = '项目时间（可选）'; wrap.appendChild(periodLabel);
+          wrap.appendChild(buildPeriodPicker(item.period || '', function (val) { projects[index].period = val; }));
+
           var descLabel = document.createElement('label'); descLabel.textContent = '项目描述'; wrap.appendChild(descLabel);
           var descInput = document.createElement('textarea'); descInput.maxLength = 300;
           descInput.value = item.description || '';
-          descInput.addEventListener('input', function () { projects[index].description = descInput.value; });
+          descInput.addEventListener('input', function () { projects[index].description = descInput.value; scheduleLocalPreview(); });
           wrap.appendChild(descInput);
+
           var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link-btn'; rm.textContent = '删除该项目';
-          rm.addEventListener('click', function () { projects.splice(index, 1); renderProjects(); });
+          rm.addEventListener('click', function () { projects.splice(index, 1); renderProjects(); scheduleLocalPreview(); });
           wrap.appendChild(rm);
           box.appendChild(wrap);
         });
@@ -327,16 +859,24 @@
         box.textContent = '';
         educationItems.forEach(function (item, index) {
           var wrap = document.createElement('div'); wrap.className = 'rb-item';
-          [['school', '学校名称', 80], ['degree', '学历', 40], ['major', '专业', 60],
-           ['period', '起止时间', 60], ['description', '学校简介 / 主干课程', 300]].forEach(function (spec) {
+          [['school', '学校名称', 80], ['degree', '学历', 40], ['major', '专业', 60]].forEach(function (spec) {
             var label = document.createElement('label'); label.textContent = spec[1]; wrap.appendChild(label);
             var input = document.createElement('input'); input.type = 'text'; input.maxLength = spec[2];
             input.value = item[spec[0]] || '';
-            input.addEventListener('input', function () { educationItems[index][spec[0]] = input.value; });
+            input.addEventListener('input', function () { educationItems[index][spec[0]] = input.value; scheduleLocalPreview(); });
             wrap.appendChild(input);
           });
+          var pLabel = document.createElement('label'); pLabel.textContent = '起止时间'; wrap.appendChild(pLabel);
+          wrap.appendChild(buildPeriodPicker(item.period || '', function (val) { educationItems[index].period = val; }));
+
+          var dLabel = document.createElement('label'); dLabel.textContent = '学校简介 / 主干课程'; wrap.appendChild(dLabel);
+          var dInput = document.createElement('input'); dInput.type = 'text'; dInput.maxLength = 300;
+          dInput.value = item.description || '';
+          dInput.addEventListener('input', function () { educationItems[index].description = dInput.value; scheduleLocalPreview(); });
+          wrap.appendChild(dInput);
+
           var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link-btn'; rm.textContent = '删除该教育';
-          rm.addEventListener('click', function () { educationItems.splice(index, 1); renderEdu(); });
+          rm.addEventListener('click', function () { educationItems.splice(index, 1); renderEdu(); scheduleLocalPreview(); });
           wrap.appendChild(rm);
           box.appendChild(wrap);
         });
@@ -347,18 +887,101 @@
         box.textContent = '';
         internships.forEach(function (item, index) {
           var wrap = document.createElement('div'); wrap.className = 'rb-item';
-          [['company', '公司名称', 80], ['role', '岗位名称', 60], ['period', '起止时间', 60],
-           ['description', '实习描述', 600]].forEach(function (spec) {
+          [['company', '公司名称', 80], ['role', '岗位名称', 60]].forEach(function (spec) {
             var label = document.createElement('label'); label.textContent = spec[1]; wrap.appendChild(label);
             var input = document.createElement('input'); input.type = 'text'; input.maxLength = spec[2];
             input.value = item[spec[0]] || '';
-            input.addEventListener('input', function () { internships[index][spec[0]] = input.value; });
+            input.addEventListener('input', function () { internships[index][spec[0]] = input.value; scheduleLocalPreview(); });
             wrap.appendChild(input);
           });
+          var pLabel = document.createElement('label'); pLabel.textContent = '起止时间'; wrap.appendChild(pLabel);
+          wrap.appendChild(buildPeriodPicker(item.period || '', function (val) { internships[index].period = val; }));
+
+          var dLabel = document.createElement('label'); dLabel.textContent = '实习描述'; wrap.appendChild(dLabel);
+          var dInput = document.createElement('textarea'); dInput.maxLength = 600;
+          dInput.value = item.description || '';
+          dInput.addEventListener('input', function () { internships[index].description = dInput.value; scheduleLocalPreview(); });
+          wrap.appendChild(dInput);
+
           var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link-btn'; rm.textContent = '删除该实习';
-          rm.addEventListener('click', function () { internships.splice(index, 1); renderInternships(); });
+          rm.addEventListener('click', function () { internships.splice(index, 1); renderInternships(); scheduleLocalPreview(); });
           wrap.appendChild(rm);
           box.appendChild(wrap);
+        });
+      }
+
+      function renderCustomSections() {
+        var wrap = document.getElementById('custom-sections-container');
+        wrap.textContent = '';
+        customSections.forEach(function (sec, sIdx) {
+          var panel = document.createElement('div');
+          panel.className = 'rb-panel' + (isSectionHidden(sec.id) ? ' is-hidden-panel' : '');
+          panel.id = 'rb-custom-' + sec.id;
+          panel.setAttribute('data-mod', sec.id);
+
+          var head = document.createElement('div'); head.className = 'rb-panel-head';
+          var titleWrap = document.createElement('div');
+          titleWrap.style.cssText = 'display:flex;align-items:center;gap:8px;flex:1;min-width:0';
+          var titleInput = document.createElement('input');
+          titleInput.type = 'text'; titleInput.maxLength = 40;
+          titleInput.value = sec.title || '';
+          titleInput.style.cssText = 'font-size:15px;font-weight:650;padding:4px 8px;max-width:200px';
+          titleInput.addEventListener('input', function () {
+            customSections[sIdx].title = titleInput.value;
+            renderModuleSidebar();
+            scheduleLocalPreview();
+          });
+          var badge = document.createElement('span');
+          badge.className = 'rb-hidden-badge'; badge.setAttribute('data-badge', sec.id); badge.textContent = '已隐藏';
+          if (!isSectionHidden(sec.id)) { badge.setAttribute('hidden', ''); }
+          titleWrap.appendChild(titleInput);
+          titleWrap.appendChild(badge);
+
+          var addBtn = document.createElement('button');
+          addBtn.type = 'button'; addBtn.className = 'ghost'; addBtn.textContent = '+ 新增条目';
+          addBtn.addEventListener('click', function () {
+            if ((customSections[sIdx].items || []).length >= 8) {
+              API.showMessage(msgEl, '单个自定义模块最多 8 条', true); return;
+            }
+            customSections[sIdx].items.push({ title: '', subtitle: '', period: '', description: '' });
+            renderCustomSections();
+            scheduleLocalPreview();
+          });
+          head.appendChild(titleWrap);
+          head.appendChild(addBtn);
+          panel.appendChild(head);
+
+          (sec.items || []).forEach(function (it, iIdx) {
+            var card = document.createElement('div'); card.className = 'rb-item';
+            var l1 = document.createElement('label'); l1.textContent = '标题 / 奖项 / 组织'; card.appendChild(l1);
+            var in1 = document.createElement('input'); in1.type = 'text'; in1.maxLength = 80; in1.value = it.title || '';
+            in1.addEventListener('input', function () { customSections[sIdx].items[iIdx].title = in1.value; scheduleLocalPreview(); });
+            card.appendChild(in1);
+
+            var l2 = document.createElement('label'); l2.textContent = '副标题 / 角色（可选）'; card.appendChild(l2);
+            var in2 = document.createElement('input'); in2.type = 'text'; in2.maxLength = 60; in2.value = it.subtitle || '';
+            in2.addEventListener('input', function () { customSections[sIdx].items[iIdx].subtitle = in2.value; scheduleLocalPreview(); });
+            card.appendChild(in2);
+
+            var l3 = document.createElement('label'); l3.textContent = '时间（可选）'; card.appendChild(l3);
+            card.appendChild(buildPeriodPicker(it.period || '', function (val) { customSections[sIdx].items[iIdx].period = val; }));
+
+            var l4 = document.createElement('label'); l4.textContent = '详细描述'; card.appendChild(l4);
+            var in4 = document.createElement('textarea'); in4.maxLength = 400; in4.value = it.description || '';
+            in4.addEventListener('input', function () { customSections[sIdx].items[iIdx].description = in4.value; scheduleLocalPreview(); });
+            card.appendChild(in4);
+
+            var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link-btn'; rm.textContent = '删除该条目';
+            rm.addEventListener('click', function () {
+              customSections[sIdx].items.splice(iIdx, 1);
+              renderCustomSections();
+              scheduleLocalPreview();
+            });
+            card.appendChild(rm);
+            panel.appendChild(card);
+          });
+
+          wrap.appendChild(panel);
         });
       }
 
@@ -370,11 +993,12 @@
           btn.type = 'button'; btn.className = 'rb-theme-btn' + (t.key === theme ? ' active' : '');
           btn.style.background = t.color; btn.title = t.key;
           btn.setAttribute('aria-label', '主题 ' + t.key);
-          btn.addEventListener('click', function () { theme = t.key; renderThemes(); });
+          btn.addEventListener('click', function () { theme = t.key; renderThemes(); scheduleLocalPreview(); });
           box.appendChild(btn);
         });
       }
 
+      /* ---------- 表单收集与本地即时 A4 预览 ---------- */
       function payload() {
         return {
           title: document.getElementById('title').value.trim(),
@@ -397,8 +1021,160 @@
           internships: internships.map(function (item) {
             var out = {}; Object.keys(item).forEach(function (k) { out[k] = (item[k] || '').trim(); }); return out;
           }),
-          self_review: document.getElementById('self_review').value.trim()
+          self_review: document.getElementById('self_review').value.trim(),
+          basic_layout: basicLayout,
+          hide_photo: hidePhoto,
+          hidden_fields: hiddenFields.slice(),
+          custom_fields: customFields.map(function (cf) {
+            return {
+              label: (cf.label || '').trim(),
+              value: (cf.value || '').trim(),
+              show_label: cf.show_label !== false,
+              visible: cf.visible !== false
+            };
+          }),
+          hidden_sections: hiddenSections.slice(),
+          section_order: sectionOrder.slice(),
+          custom_sections: customSections.map(function (sec) {
+            return {
+              id: sec.id,
+              title: (sec.title || '自定义模块').trim(),
+              visible: !isSectionHidden(sec.id),
+              items: (sec.items || []).map(function (it) {
+                return {
+                  title: (it.title || '').trim(),
+                  subtitle: (it.subtitle || '').trim(),
+                  period: (it.period || '').trim(),
+                  description: (it.description || '').trim()
+                };
+              })
+            };
+          })
         };
+      }
+
+      function buildLocalPreviewHtml(d) {
+        var esc = API.escapeHtml;
+        var accent = THEME_MAP[d.theme] || '#2563eb';
+        var hf = {}; (d.hidden_fields || []).forEach(function (k) { hf[k] = true; });
+        var hs = {}; (d.hidden_sections || []).forEach(function (k) { hs[k] = true; });
+        var layout = d.basic_layout || 'right';
+
+        var displayName = hf.name ? '' : (d.name || d.title || '未命名简历');
+        var subtitleText = (hf.title || !d.name || !d.title || d.title === d.name) ? '' : d.title;
+
+        var contacts = [];
+        if (d.phone && !hf.phone) { contacts.push(d.phone); }
+        if (d.email && !hf.email) { contacts.push(d.email); }
+        if (d.github && !hf.github) { contacts.push(d.github); }
+        (d.custom_fields || []).forEach(function (cf) {
+          if (cf.visible === false || !cf.value) { return; }
+          contacts.push((cf.show_label !== false && cf.label) ? (cf.label + '：' + cf.value) : cf.value);
+        });
+        var contactHtml = contacts.map(esc).join(' ｜ ');
+        var photoHtml = (d.photo && !d.hide_photo)
+          ? '<img class="photo" src="' + esc(d.photo) + '" alt="头像">' : '';
+
+        function secBlock(titleText, body) {
+          if (!body) { return ''; }
+          return '<section class="sec"><h2>' + esc(titleText) + '</h2>' + body + '</section>';
+        }
+
+        var eduBody = '';
+        if ((d.education_items || []).length) {
+          eduBody = d.education_items.map(function (it) {
+            var meta = [it.degree, it.major].filter(Boolean).map(esc).join(' · ');
+            return '<div class="item"><div class="row"><strong>' + esc(it.school) + '</strong><span class="period">' + esc(it.period) + '</span></div>'
+              + (meta ? '<div class="meta">' + meta + '</div>' : '')
+              + (it.description ? '<p>' + esc(it.description).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
+          }).join('');
+        } else if (d.education) {
+          eduBody = '<p class="muted">' + esc(d.education) + '</p>';
+        }
+
+        var internBody = (d.internships || []).map(function (it) {
+          return '<div class="item"><div class="row"><strong>' + esc(it.company) + '</strong><span class="period">' + esc(it.period) + '</span></div>'
+            + (it.role ? '<div class="meta">' + esc(it.role) + '</div>' : '')
+            + (it.description ? '<p>' + esc(it.description).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
+        }).join('');
+
+        var projBody = (d.projects || []).map(function (it) {
+          return '<div class="item"><div class="row"><strong>' + esc(it.title) + '</strong><span class="period">' + esc(it.period) + '</span></div>'
+            + (it.description ? '<p>' + esc(it.description).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
+        }).join('');
+
+        var skillBody = (d.skills || []).length
+          ? '<div class="tags">' + d.skills.map(function (s) { return '<span class="tag">' + esc(s) + '</span>'; }).join('') + '</div>' : '';
+
+        var reviewBody = d.self_review ? '<p>' + esc(d.self_review).replace(/\n/g, '<br>') + '</p>' : '';
+        var introBody = d.summary ? '<div class="summary-box"><p>' + esc(d.summary).replace(/\n/g, '<br>') + '</p></div>' : '';
+
+        var map = {
+          intro: secBlock('个人简介', introBody),
+          edu: secBlock('教育经历', eduBody),
+          intern: secBlock('实习经历', internBody),
+          project: secBlock('项目经历', projBody),
+          skill: secBlock('专业技能', skillBody),
+          review: secBlock('自我评价', reviewBody)
+        };
+        (d.custom_sections || []).forEach(function (sec) {
+          if (sec.visible === false || hs[sec.id]) { return; }
+          var body = (sec.items || []).filter(function (it) {
+            return it.title || it.subtitle || it.period || it.description;
+          }).map(function (it) {
+            return '<div class="item"><div class="row"><strong>' + esc(it.title) + '</strong><span class="period">' + esc(it.period) + '</span></div>'
+              + (it.subtitle ? '<div class="meta">' + esc(it.subtitle) + '</div>' : '')
+              + (it.description ? '<p>' + esc(it.description).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
+          }).join('');
+          map[sec.id] = secBlock(sec.title, body);
+        });
+
+        var ordered = (d.section_order || []).slice();
+        DEFAULT_ORDER.forEach(function (k) { if (ordered.indexOf(k) < 0) { ordered.push(k); } });
+        (d.custom_sections || []).forEach(function (s) { if (ordered.indexOf(s.id) < 0) { ordered.push(s.id); } });
+
+        var sectionsHtml = ordered.filter(function (k) { return !hs[k] && map[k]; }).map(function (k) { return map[k]; }).join('\n');
+        var infoBlock = '<div class="header-info">'
+          + (displayName ? '<div class="name">' + esc(displayName) + '</div>' : '')
+          + (subtitleText ? '<div class="subtitle">' + esc(subtitleText) + '</div>' : '')
+          + (contactHtml ? '<div class="contact">' + contactHtml + '</div>' : '')
+          + '</div>';
+        var headerInner = (layout === 'left' || layout === 'center') ? (photoHtml + infoBlock) : (infoBlock + photoHtml);
+
+        return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>'
+          + '*{box-sizing:border-box;}'
+          + 'body{--accent:' + accent + ';font-family:"Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-size:9.5pt;line-height:1.4;color:#1f2937;margin:0;padding:10mm;}'
+          + '.header{display:flex;justify-content:space-between;align-items:flex-start;gap:4mm;border-bottom:2px solid var(--accent);padding-bottom:2.5mm;margin-bottom:3mm;}'
+          + '.header.layout-left{justify-content:flex-start;}'
+          + '.header.layout-center{flex-direction:column;align-items:center;text-align:center;}'
+          + '.header-info{flex:1;min-width:0;}'
+          + '.name{font-size:17pt;font-weight:700;color:var(--accent);letter-spacing:1px;}'
+          + '.subtitle{font-size:9.5pt;color:#374151;margin-top:.8mm;font-weight:600;}'
+          + '.contact{font-size:8.5pt;color:#4b5563;margin-top:1.5mm;}'
+          + '.photo{width:22mm;height:29mm;object-fit:cover;border:1px solid #d1d5db;border-radius:2px;flex-shrink:0;}'
+          + '.sec{margin-bottom:2.5mm;}'
+          + 'h2{font-size:10.5pt;color:var(--accent);margin:0 0 1.5mm;padding-left:2.5mm;border-left:3px solid var(--accent);}'
+          + 'p{margin:0 0 1mm;white-space:pre-wrap;}'
+          + '.item{margin-bottom:1.6mm;}'
+          + '.row{display:flex;justify-content:space-between;align-items:baseline;}'
+          + '.period{font-size:8.5pt;color:#6b7280;}'
+          + '.meta{font-size:9pt;color:#4b5563;}'
+          + '.tags{display:flex;flex-wrap:wrap;gap:1mm;}'
+          + '.tag{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:2px;padding:.3mm 1.8mm;font-size:8.5pt;}'
+          + '.summary-box{border-left:3px solid var(--accent);padding-left:2.5mm;}'
+          + '.muted{color:#6b7280;}'
+          + '</style></head><body>'
+          + '<div class="header layout-' + esc(layout) + '">' + headerInner + '</div>'
+          + sectionsHtml
+          + '</body></html>';
+      }
+
+      function scheduleLocalPreview() {
+        if (previewTimer) { window.clearTimeout(previewTimer); }
+        previewTimer = window.setTimeout(function () {
+          window.__lastPreviewHtml = buildLocalPreviewHtml(payload());
+          applyPreviewDensity();
+        }, 200);
       }
 
       function fillForm(resume) {
@@ -424,17 +1200,58 @@
         });
         theme = resume.theme || 'blue';
         photoData = resume.photo || '';
+        basicLayout = resume.basic_layout || 'right';
+        hidePhoto = Boolean(resume.hide_photo);
+        hiddenFields = (resume.hidden_fields || []).slice();
+        customFields = (resume.custom_fields || []).map(function (cf) {
+          return { label: cf.label || '', value: cf.value || '', show_label: cf.show_label !== false, visible: cf.visible !== false };
+        });
+        hiddenSections = (resume.hidden_sections || []).slice();
+        customSections = (resume.custom_sections || []).map(function (sec) {
+          return {
+            id: sec.id || ('csec_' + Math.random().toString(36).slice(2, 8)),
+            title: sec.title || '自定义模块',
+            visible: sec.visible !== false,
+            items: (sec.items || []).map(function (it) {
+              return { title: it.title || '', subtitle: it.subtitle || '', period: it.period || '', description: it.description || '' };
+            })
+          };
+        });
+        deletedBuiltins = [];
+        var rawOrder = (resume.section_order || []).slice();
+        DEFAULT_ORDER.forEach(function (k) { if (rawOrder.indexOf(k) < 0) { rawOrder.push(k); } });
+        customSections.forEach(function (s) { if (rawOrder.indexOf(s.id) < 0) { rawOrder.push(s.id); } });
+        sectionOrder = rawOrder;
+
         showPhoto();
         currentId = resume.resume_id || '';
         document.getElementById('resume-id').value = currentId;
-        renderSkills(); renderProjects(); renderEdu(); renderInternships(); renderThemes();
+        renderBasicLayoutButtons();
+        renderFieldEyes();
+        renderCustomFields();
+        renderSkills(); renderProjects(); renderEdu(); renderInternships();
+        renderCustomSections();
+        renderModuleSidebar();
+        syncPanelsVisibilityAndOrder();
+        renderThemes();
+        scheduleLocalPreview();
       }
 
       function showPhoto() {
         var img = document.getElementById('photo-preview');
+        var ph = document.getElementById('photo-placeholder');
         var clear = document.getElementById('photo-clear');
-        if (photoData) { img.src = photoData; img.removeAttribute('hidden'); clear.removeAttribute('hidden'); }
-        else { img.removeAttribute('src'); img.setAttribute('hidden', ''); clear.setAttribute('hidden', ''); }
+        if (photoData) {
+          img.src = photoData;
+          img.removeAttribute('hidden');
+          if (ph) { ph.setAttribute('hidden', ''); }
+          clear.removeAttribute('hidden');
+        } else {
+          img.removeAttribute('src');
+          img.setAttribute('hidden', '');
+          if (ph) { ph.removeAttribute('hidden'); }
+          clear.setAttribute('hidden', '');
+        }
       }
 
       function handleError(res, target) {
@@ -460,7 +1277,12 @@
       }
 
       function refreshPreview() {
-        if (!currentId) { API.showMessage(pdfMsgEl, '请先保存简历再预览', true); return; }
+        if (!currentId) {
+          window.__lastPreviewHtml = buildLocalPreviewHtml(payload());
+          applyPreviewDensity();
+          API.showMessage(pdfMsgEl, '已刷新本地实时预览（保存后可导出 PDF）。', false);
+          return;
+        }
         var previewBtn = document.getElementById('preview-btn');
         window.CareerUI.setLoading(previewBtn, true);
         API.showMessage(pdfMsgEl, '正在生成简历预览…', false);
@@ -468,7 +1290,8 @@
           .then(function (res) {
             window.CareerUI.setLoading(previewBtn, false);
             if (!res.ok) { handleError(res, pdfMsgEl); return; }
-            frame.srcdoc = res.data.html || '';
+            window.__lastPreviewHtml = res.data.html || '';
+            applyPreviewDensity();
             pageInfoEl.textContent = '估算页数：' + res.data.estimated_pages;
             API.showMessage(pdfMsgEl, '预览已生成，可导出 PDF。', false);
           });
@@ -566,7 +1389,6 @@
       function parseResumeText(rawText) {
         var text = String(rawText || '').trim();
         if (!text) { return null; }
-        // 支持直接导入 JSON 备份对象
         if (text.charAt(0) === '{') {
           try {
             var jsonObj = JSON.parse(text);
@@ -781,7 +1603,7 @@
             btn.textContent = '+ ' + k;
             btn.addEventListener('click', function () {
               if (!skills.some(function (x) { return x.toLowerCase() === k.toLowerCase(); }) && skills.length < 20) {
-                skills.push(k); renderSkills();
+                skills.push(k); renderSkills(); scheduleLocalPreview();
                 API.showMessage(msg, '已将「' + k + '」加入专业技能，请确认真实掌握后再保存。', false);
               }
             });
@@ -840,13 +1662,23 @@
           allowedRoles: ['student'],
           onUser: function () { loadServerResumes(); }
         });
-        if (window.CareerUI && window.CareerUI.renderStepper) {
-          window.CareerUI.renderStepper(document.getElementById('student-stepper'), 'resume');
-        }
-        renderSkills(); renderProjects(); renderEdu(); renderInternships(); renderThemes();
+        renderBasicLayoutButtons();
+        renderFieldEyes();
+        renderCustomFields();
+        renderSkills(); renderProjects(); renderEdu(); renderInternships();
+        renderCustomSections();
+        renderModuleSidebar();
+        syncPanelsVisibilityAndOrder();
+        renderThemes();
         renderRecentSelect();
         renderTipsBanner();
+        scheduleLocalPreview();
         window.CareerUI.attachCounter(document.getElementById('summary'), 0, 400);
+
+        ['name', 'title', 'phone', 'email', 'github', 'summary', 'education', 'self_review'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) { el.addEventListener('input', scheduleLocalPreview); }
+        });
 
         var params = new URLSearchParams(window.location.search);
         var urlRid = (params.get('resume_id') || '').trim();
@@ -861,6 +1693,8 @@
         });
         document.querySelectorAll('#density-bar button[data-density]').forEach(function (btn) {
           btn.addEventListener('click', function () {
+            document.querySelectorAll('#density-bar button[data-density]').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
             currentDensity = btn.getAttribute('data-density') || 'normal';
             if (!window.__lastPreviewHtml && frame.srcdoc) { window.__lastPreviewHtml = frame.srcdoc; }
             applyPreviewDensity();
@@ -890,13 +1724,73 @@
           window.location.assign(target);
         });
 
-        document.querySelectorAll('.rb-module-btn').forEach(function (btn) {
+        // 头部布局切换
+        document.querySelectorAll('#basic-layout-group .rb-layout-btn').forEach(function (btn) {
           btn.addEventListener('click', function () {
-            document.querySelectorAll('.rb-module-btn').forEach(function (b) { b.classList.remove('active'); });
-            btn.classList.add('active');
-            var target = document.getElementById(btn.getAttribute('data-target'));
-            if (target) { target.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+            basicLayout = btn.getAttribute('data-layout') || 'right';
+            renderBasicLayoutButtons();
+            scheduleLocalPreview();
           });
+        });
+
+        // 基础字段显隐切换
+        document.querySelectorAll('.field-eye-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var f = btn.getAttribute('data-field');
+            var idx = hiddenFields.indexOf(f);
+            if (idx >= 0) { hiddenFields.splice(idx, 1); }
+            else { hiddenFields.push(f); }
+            renderFieldEyes();
+            scheduleLocalPreview();
+          });
+        });
+
+        // 头像显隐与触发上传
+        document.getElementById('photo-visibility-btn').addEventListener('click', function () {
+          hidePhoto = !hidePhoto;
+          renderFieldEyes();
+          scheduleLocalPreview();
+        });
+        document.getElementById('photo-trigger').addEventListener('click', function () {
+          document.getElementById('photo-file').click();
+        });
+
+        // 添加自定义字段
+        document.getElementById('add-custom-field-btn').addEventListener('click', function () {
+          if (customFields.length >= 8) { API.showMessage(msgEl, '自定义字段最多 8 项', true); return; }
+          customFields.push({ label: '', value: '', show_label: true, visible: true });
+          renderCustomFields();
+        });
+
+        // 添加模块面板
+        var addModBox = document.getElementById('add-mod-box');
+        document.getElementById('toggle-add-mod-btn').addEventListener('click', function () {
+          if (addModBox.hasAttribute('hidden')) { addModBox.removeAttribute('hidden'); }
+          else { addModBox.setAttribute('hidden', ''); }
+        });
+        document.getElementById('cancel-add-mod-btn').addEventListener('click', function () {
+          addModBox.setAttribute('hidden', '');
+        });
+        document.getElementById('confirm-add-mod-btn').addEventListener('click', function () {
+          var input = document.getElementById('new-mod-title');
+          var title = input.value.trim();
+          if (!title) { API.showMessage(msgEl, '请输入新模块名称', true); return; }
+          if (customSections.length >= 5) { API.showMessage(msgEl, '自定义模块最多 5 个', true); return; }
+          var newId = 'csec_' + Date.now().toString(36);
+          customSections.push({
+            id: newId,
+            title: title,
+            visible: true,
+            items: [{ title: '', subtitle: '', period: '', description: '' }]
+          });
+          sectionOrder.push(newId);
+          input.value = '';
+          addModBox.setAttribute('hidden', '');
+          renderCustomSections();
+          renderModuleSidebar();
+          syncPanelsVisibilityAndOrder();
+          scrollToPanel(newId);
+          scheduleLocalPreview();
         });
 
         if (window.CareerUI && window.CareerUI.bindDrawerToggle) {
@@ -914,6 +1808,7 @@
           toolbarSave.addEventListener('click', function () { save(); });
         }
       });
+
       document.getElementById('add-skill-btn').addEventListener('click', function () {
         var input = document.getElementById('skill-input');
         var name = input.value.trim();
@@ -922,19 +1817,19 @@
           API.showMessage(msgEl, '该技能已在列表中', true); return;
         }
         if (skills.length >= 20) { API.showMessage(msgEl, '技能最多 20 项', true); return; }
-        skills.push(name); input.value = ''; renderSkills();
+        skills.push(name); input.value = ''; renderSkills(); scheduleLocalPreview();
       });
       document.getElementById('add-project-btn').addEventListener('click', function () {
         if (projects.length >= 8) { API.showMessage(msgEl, '项目最多 8 项', true); return; }
-        projects.push({title: '', description: '', period: ''}); renderProjects();
+        projects.push({title: '', description: '', period: ''}); renderProjects(); scheduleLocalPreview();
       });
       document.getElementById('add-edu-btn').addEventListener('click', function () {
         if (educationItems.length >= 6) { API.showMessage(msgEl, '教育经历最多 6 项', true); return; }
-        educationItems.push({school: '', degree: '', major: '', period: '', description: ''}); renderEdu();
+        educationItems.push({school: '', degree: '', major: '', period: '', description: ''}); renderEdu(); scheduleLocalPreview();
       });
       document.getElementById('add-intern-btn').addEventListener('click', function () {
         if (internships.length >= 8) { API.showMessage(msgEl, '实习经历最多 8 项', true); return; }
-        internships.push({company: '', role: '', period: '', description: ''}); renderInternships();
+        internships.push({company: '', role: '', period: '', description: ''}); renderInternships(); scheduleLocalPreview();
       });
       document.getElementById('photo-file').addEventListener('change', function (ev) {
         var file = ev.target.files && ev.target.files[0];
@@ -944,11 +1839,11 @@
           API.showMessage(msgEl, '头像仅支持 PNG / JPG / WebP', true); ev.target.value = ''; return;
         }
         var reader = new FileReader();
-        reader.onload = function () { photoData = String(reader.result || ''); showPhoto(); };
+        reader.onload = function () { photoData = String(reader.result || ''); showPhoto(); scheduleLocalPreview(); };
         reader.readAsDataURL(file);
       });
       document.getElementById('photo-clear').addEventListener('click', function () {
-        photoData = ''; document.getElementById('photo-file').value = ''; showPhoto();
+        photoData = ''; document.getElementById('photo-file').value = ''; showPhoto(); scheduleLocalPreview();
       });
       document.getElementById('load-btn').addEventListener('click', loadResume);
       document.getElementById('preview-btn').addEventListener('click', refreshPreview);
