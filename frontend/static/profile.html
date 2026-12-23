@@ -54,7 +54,7 @@
             <input id="export_authorized" type="checkbox" style="width:auto">
             允许向企业导出本人简历（默认关闭）
           </label>
-          <p class="muted">导出授权默认为 false；老师预览定制简历与批量下载时均逐份校验，未授权不展示、不打包。</p>
+          <p class="muted">导出授权默认关闭；老师预览定制简历与批量下载时均逐份校验，未授权不展示、不打包。</p>
           <button class="primary" type="submit" id="submit-btn">保存自评</button>
           <div class="msg" id="msg"></div>
         </form>
@@ -73,7 +73,7 @@
         <h2>3 分钟技能快测（置信度校验）</h2>
         <span class="status-badge">轻量自测 / 辅助自评</span>
       </div>
-      <p class="muted">选一项技能回答 3 道客观题，自动给出建议等级与置信度标签，点击即可回填至上方自评草稿（备注标记为快测校验）。</p>
+      <p class="muted">选一项技能回答 3 道客观题，自动给出建议等级，点击即可回填至上方自评草稿。</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <select id="quiz-skill" aria-label="选择快测技能">
           <option value="Python">Python</option>
@@ -176,8 +176,10 @@
             li.appendChild(span);
             var lv = document.createElement('span');
             lv.className = 'muted';
-            lv.textContent = ' Lv.' + String(item.level) + ' ｜ ' + String(item.source || '')
-              + (item.note ? ' ｜ ' + String(item.note) : '');
+            var levelNames = ['了解', '入门', '熟悉', '熟练', '精通'];
+            var levelIdx = Number(item.level);
+            var levelTag = levelNames[levelIdx] ? '（' + levelNames[levelIdx] + '）' : '';
+            lv.textContent = ' Lv.' + String(item.level) + levelTag;
             li.appendChild(lv);
             ul.appendChild(li);
           });

@@ -48,7 +48,7 @@
           <a href="/resume.html">AI 简历</a>
           <a href="/interview.html">模拟面试</a>
         </div>
-        <p class="muted" id="quick-note" style="margin-top:12px">AI 简历与语音模拟面试均已上线；语音能力当前为 Mock，转写结果需人工核对，不作为真实面试结论。</p>
+        <p class="muted" id="quick-note" style="margin-top:12px">AI 简历与语音模拟面试均已上线；语音面试当前为模拟模式，转写结果需人工核对，不作为真实面试结论。</p>
       </section>
     </div>
 
@@ -98,7 +98,7 @@
         <h2>教师端 · 批量导入学生名单（CSV / Excel 粘贴）</h2>
         <span class="status-badge">仅教师可见</span>
       </div>
-      <p class="muted">支持上传 CSV 文件，或直接从 Excel / WPS 复制多行（账号、姓名、邮箱、年级、初始密码）粘贴到下方输入框。通过教师专属批量导入接口创建学生账号，不污染 Q5 真人注册埋点，学生首次登录后自动计入。</p>
+      <p class="muted">支持上传 CSV 文件，或直接从 Excel / WPS 复制多行（账号、姓名、邮箱、年级、初始密码）粘贴到下方输入框，批量创建学生账号。</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <button class="ghost" type="button" id="import-template-btn">下载 CSV 模板</button>
         <input id="import-file" type="file" accept=".csv,.txt" style="width:auto">
@@ -140,11 +140,11 @@
 
     <section class="card" id="teacher-usage-export" hidden style="margin-top:16px">
       <div class="status-head">
-        <h2>教师端 · Q5 使用记录导出（CSV）</h2>
+        <h2>教师端 · 使用记录导出（CSV）</h2>
         <span class="status-badge">仅教师可见</span>
       </div>
-      <p class="muted">一键导出仅含白名单元数据（event_id / event_type / user_id / timestamp / result）的 UTF-8 CSV，用于结项取证核验。</p>
-      <button class="primary" type="button" id="usage-export-btn">导出 usage_events CSV</button>
+      <p class="muted">一键导出平台使用记录（UTF-8 CSV 格式），便于教学统计与核验。</p>
+      <button class="primary" type="button" id="usage-export-btn">导出使用记录 CSV</button>
       <div class="msg" id="usage-export-msg"></div>
     </section>
 

@@ -162,8 +162,8 @@ class HttpE2ETests(unittest.TestCase):
     def test_05_openapi_generation(self) -> None:
         spec = self.app.openapi()
         paths = sorted(spec.get("paths", {}).keys())
-        # 原 19 条 + P0/P1 新增 5 条路径（change-password / reset-password / batch-import / resumes/mine / interviews/mine）= 24
-        self.assertEqual(len(paths), 24)
+        # 原 19 条 + P0/P1 新增 5 条 + FEAT-IMPORT-JOBS-01 新增 extract-text = 25
+        self.assertEqual(len(paths), 25)
         self.assertIn("/api/v1/auth/me", paths)
         self.assertIn("/api/v1/interviews/{interview_id}/audio", paths)
         for path in (

@@ -20,6 +20,9 @@ playwright>=1.47,<2
 pymysql>=1.1,<2
 cryptography>=42,<46
 
+# FEAT-IMPORT-JOBS-01：导入已有 PDF 简历文本提取（纯内存解析，不落盘）
+pypdf>=5,<8
+
 # pytest 仅测试环境；httpx 同时被 backend/app/services/llm_provider.py 的
 # RealProvider（PRELAUNCH-01 真实 LLM 调用）与 HTTP 测试复用，生产安装不可省略
 pytest>=8,<10

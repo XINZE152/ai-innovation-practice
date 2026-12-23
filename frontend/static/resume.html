@@ -66,11 +66,11 @@
       <section class="rb-drawer-panel import-box" id="rb-import" hidden>
         <div class="status-head">
           <strong>导入已有简历一键回填（冷启动加速）</strong>
-          <span class="status-badge">纯本地解析 / 不上传原文</span>
+          <span class="status-badge">支持 PDF / Word(.docx) / TXT · 内存解析不落盘</span>
         </div>
-        <p class="muted" style="margin:0 0 10px">支持上传 <code>.txt</code> / <code>.md</code> / <code>.json</code> 文件，或直接从 Word / PDF 中复制全文粘贴到下方，点击解析自动提取姓名、电话、邮箱、教育、技能、项目与实习经历。</p>
+        <p class="muted" style="margin:0 0 10px">支持直接上传 <code>.pdf</code> / <code>.docx</code>（Word）/ <code>.txt</code> / <code>.md</code> / <code>.json</code> 简历文件（上限 5MB），或直接粘贴全文，点击解析自动提取姓名、电话、邮箱、教育、技能、项目与实习经历。</p>
         <div class="row" style="margin-bottom:10px;align-items:center">
-          <input id="import-resume-file" type="file" accept=".txt,.md,.json" style="width:auto">
+          <input id="import-resume-file" type="file" accept=".pdf,.docx,.txt,.md,.json" style="width:auto">
         </div>
         <textarea id="import-resume-raw" rows="4" placeholder="粘贴已有简历全文，例如：&#10;张三 | 13800000000 | zhangsan@example.com&#10;教育经历：中国计量大学 人工智能 本科 2023-2027&#10;专业技能：Python、FastAPI、SQL、Git&#10;项目经历：校园问答助手（2026.03-2026.06）负责后端接口开发…"></textarea>
         <label style="margin:10px 0;display:flex;align-items:center;gap:8px">
@@ -235,7 +235,7 @@
                   <span class="muted">突出方向与代表成果</span>
                 </div>
                 <label for="summary">简介内容</label>
-                <textarea id="summary" maxlength="400" placeholder="一句话说明专业背景、方向与代表成果"></textarea>
+                <textarea id="summary" maxlength="1000" placeholder="一句话说明专业背景、方向与代表成果"></textarea>
               </div>
 
               <!-- 教育经历 -->
@@ -302,7 +302,7 @@
                   </div>
                 </div>
                 <label for="self_review">自评内容</label>
-                <textarea id="self_review" maxlength="600" placeholder="例如 学习能力强，具备良好的团队协作与文档习惯"></textarea>
+                <textarea id="self_review" maxlength="1500" placeholder="例如 学习能力强，具备良好的团队协作与文档习惯"></textarea>
               </div>
 
               <!-- 自定义模块容器 -->
@@ -842,7 +842,7 @@
           wrap.appendChild(buildPeriodPicker(item.period || '', function (val) { projects[index].period = val; }));
 
           var descLabel = document.createElement('label'); descLabel.textContent = '项目描述'; wrap.appendChild(descLabel);
-          var descInput = document.createElement('textarea'); descInput.maxLength = 300;
+          var descInput = document.createElement('textarea'); descInput.maxLength = 2000;
           descInput.value = item.description || '';
           descInput.addEventListener('input', function () { projects[index].description = descInput.value; scheduleLocalPreview(); });
           wrap.appendChild(descInput);
@@ -870,7 +870,7 @@
           wrap.appendChild(buildPeriodPicker(item.period || '', function (val) { educationItems[index].period = val; }));
 
           var dLabel = document.createElement('label'); dLabel.textContent = '学校简介 / 主干课程'; wrap.appendChild(dLabel);
-          var dInput = document.createElement('input'); dInput.type = 'text'; dInput.maxLength = 300;
+          var dInput = document.createElement('input'); dInput.type = 'text'; dInput.maxLength = 600;
           dInput.value = item.description || '';
           dInput.addEventListener('input', function () { educationItems[index].description = dInput.value; scheduleLocalPreview(); });
           wrap.appendChild(dInput);
@@ -898,7 +898,7 @@
           wrap.appendChild(buildPeriodPicker(item.period || '', function (val) { internships[index].period = val; }));
 
           var dLabel = document.createElement('label'); dLabel.textContent = '实习描述'; wrap.appendChild(dLabel);
-          var dInput = document.createElement('textarea'); dInput.maxLength = 600;
+          var dInput = document.createElement('textarea'); dInput.maxLength = 2000;
           dInput.value = item.description || '';
           dInput.addEventListener('input', function () { internships[index].description = dInput.value; scheduleLocalPreview(); });
           wrap.appendChild(dInput);
@@ -1397,87 +1397,218 @@
             }
           } catch (e) { /* 非合法 JSON 则按纯文本解析 */ }
         }
-        var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+
+        var lines = text.split(/\r?\n/).map(function (l) {
+          return l.replace(/\s+/g, ' ').trim();
+        }).filter(Boolean);
+
         var emailMatch = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
         var phoneMatch = text.match(/1[3-9]\d{9}/);
-        var ghMatch = text.match(/https?:\/\/github\.com\/[A-Za-z0-9_.-]+/i);
+        var ghMatch = text.match(/https?:\/\/(?:www\.)?github\.com\/[A-Za-z0-9_.-]+/i);
 
+        // 1. 姓名提取：优先匹配显式「姓名: xxx」，其次匹配首行干净人名
         var name = '';
-        if (lines.length) {
+        var explicitName = text.match(/姓名\s*[:：]\s*([\u4e00-\u9fa5A-Za-z·]{2,16})/);
+        if (explicitName && explicitName[1]) {
+          name = explicitName[1].trim();
+        } else if (lines.length) {
           var firstSeg = lines[0].split(/[|｜\/,，\s]+/)[0].trim();
-          if (firstSeg.length >= 2 && firstSeg.length <= 12 && !/[:：@]/.test(firstSeg)) {
+          if (firstSeg.length >= 2 && firstSeg.length <= 12 && !/[:：@\d]/.test(firstSeg)) {
             name = firstSeg;
           }
         }
 
-        var foundSkills = [];
-        var skillLine = text.match(/(?:专业技能|技术栈|核心技能|技能)[：:\s]*([^\n]+)/);
-        if (skillLine && skillLine[1]) {
-          skillLine[1].split(/[、,，;；|\/]+/).forEach(function (tok) {
-            var s = tok.trim();
-            if (s && s.length <= 32 && foundSkills.indexOf(s) < 0) { foundSkills.push(s); }
+        // 2. 按顶层章节标题分段（忽略「项目介绍 / 数据成果 / 项目负责模块」等二级子标题）
+        var SECTION_RULES = [
+          { key: 'edu', re: /^(?:教育经历|教育背景|学历背景)\s*[:：]?$/ },
+          { key: 'intern', re: /^(?:实习经历|工作经历|实习与工作经历|工作与实习经历)\s*[:：]?$/ },
+          { key: 'project', re: /^(?:项目经历|项目经验|代表项目|课程项目)\s*[:：]?$/ },
+          { key: 'skill', re: /^(?:专业技能|个人技能|技能特长|技术栈|核心技能)\s*[:：]?$/ },
+          { key: 'review', re: /^(?:自我评价|个人评价|个人总结)\s*[:：]?$/ },
+          { key: 'summary', re: /^(?:个人简介|自我介绍|求职意向|个人优势)\s*[:：]?$/ }
+        ];
+        var sections = { header: [], edu: [], intern: [], project: [], skill: [], review: [], summary: [] };
+        var curSec = 'header';
+        lines.forEach(function (ln) {
+          var matchedKey = '';
+          for (var i = 0; i < SECTION_RULES.length; i++) {
+            if (SECTION_RULES[i].re.test(ln)) { matchedKey = SECTION_RULES[i].key; break; }
+          }
+          if (matchedKey) {
+            curSec = matchedKey;
+            return;
+          }
+          // 兼容单行写法「教育经历：中国计量大学...」「专业技能：Python、SQL」
+          var inlineEdu = ln.match(/^(?:教育经历|教育背景|学历)[：:]\s*(.+)$/);
+          if (inlineEdu) { curSec = 'edu'; sections.edu.push(inlineEdu[1].trim()); return; }
+          var inlineSkill = ln.match(/^(?:专业技能|技术栈|核心技能)[：:]\s*(.+)$/);
+          if (inlineSkill) { curSec = 'skill'; sections.skill.push(inlineSkill[1].trim()); return; }
+          var inlineProj = ln.match(/^(?:项目经历|项目经验)[：:]\s*(.+)$/);
+          if (inlineProj) { curSec = 'project'; sections.project.push(inlineProj[1].trim()); return; }
+          var inlineIntern = ln.match(/^(?:实习经历|工作经历)[：:]\s*(.+)$/);
+          if (inlineIntern) { curSec = 'intern'; sections.intern.push(inlineIntern[1].trim()); return; }
+          var inlineReview = ln.match(/^(?:自我评价|个人评价)[：:]\s*(.+)$/);
+          if (inlineReview) { curSec = 'review'; sections.review.push(inlineReview[1].trim()); return; }
+          var inlineSummary = ln.match(/^(?:个人简介|自我介绍|求职意向)[：:]\s*(.+)$/);
+          if (inlineSummary) { curSec = 'summary'; sections.summary.push(inlineSummary[1].trim()); return; }
+
+          sections[curSec].push(ln);
+        });
+
+        var DATE_RANGE_RE = /(\d{4}[./-]\d{1,2}\s*[-~至–—]\s*(?:至今|现在|\d{4}[./-]\d{1,2})|\d{4}\s*[-~至–—]\s*(?:至今|\d{4}))/;
+
+        // 3. 教育经历（结构化 education_items + 摘要 education）
+        var parsedEduItems = [];
+        var educationSummary = '';
+        if (sections.edu.length) {
+          var curEdu = null;
+          sections.edu.forEach(function (ln) {
+            var cleanLn = ln.replace(/^[•·\-*]+\s*/, '').trim();
+            var dm = cleanLn.match(DATE_RANGE_RE);
+            var looksLikeSchool = /大学|学院|学校|University|College/i.test(cleanLn) || (dm && !curEdu);
+            if (looksLikeSchool) {
+              var period = dm ? dm[1].trim() : '';
+              var rest = period ? cleanLn.replace(dm[0], '').trim() : cleanLn;
+              var degMatch = rest.match(/(博士|硕士|研究生|本科|大专|专科)/);
+              var degree = degMatch ? degMatch[1] : '';
+              var restNoDeg = degree ? rest.replace(degree, '').replace(/[·•|｜]/g, ' ').trim() : rest;
+              var parts = restNoDeg.split(/\s+/).filter(Boolean);
+              var school = parts[0] || rest.slice(0, 40);
+              var major = parts.slice(1).join(' ').slice(0, 60);
+              curEdu = {
+                school: school.slice(0, 80),
+                degree: degree.slice(0, 40),
+                major: major,
+                period: period.slice(0, 60),
+                description: ''
+              };
+              parsedEduItems.push(curEdu);
+            } else if (curEdu) {
+              curEdu.description = (curEdu.description ? curEdu.description + ' ' + cleanLn : cleanLn).slice(0, 580);
+            }
+          });
+          if (parsedEduItems.length) {
+            var e0 = parsedEduItems[0];
+            educationSummary = [e0.school, e0.major, e0.degree, e0.period].filter(Boolean).join(' ').slice(0, 120);
+          } else {
+            educationSummary = sections.edu[0].slice(0, 120);
+          }
+        }
+
+        // 4. 实习经历（按含日期区间或公司名的标题行分段）
+        var parsedInterns = [];
+        if (sections.intern.length) {
+          var curIntern = null;
+          sections.intern.forEach(function (ln) {
+            var dm = ln.match(DATE_RANGE_RE);
+            var isHeader = Boolean(dm) && ln.length <= 90;
+            if (isHeader || (!curIntern && /有限公司|科技|集团|公司|研究院/.test(ln) && ln.length <= 80)) {
+              var period = dm ? dm[1].trim() : '';
+              var rest = period ? ln.replace(dm[0], '').trim() : ln;
+              var segs = rest.split(/\s+/).filter(Boolean);
+              var company = segs[0] || rest.slice(0, 60);
+              var role = segs.slice(1).join(' ') || '实习生';
+              curIntern = {
+                company: company.slice(0, 80),
+                role: role.slice(0, 60),
+                period: period.slice(0, 60),
+                description: ''
+              };
+              parsedInterns.push(curIntern);
+            } else if (curIntern) {
+              curIntern.description = (curIntern.description ? curIntern.description + '\n' + ln : ln).slice(0, 1950);
+            } else {
+              curIntern = { company: ln.slice(0, 40), role: '实习生', period: '', description: ln.slice(0, 1950) };
+              parsedInterns.push(curIntern);
+            }
           });
         }
+
+        // 5. 项目经历（按含日期区间的项目标题行切分，自动合并「项目介绍 / 数据成果 / 项目负责模块」）
+        var parsedProjects = [];
+        if (sections.project.length) {
+          var curProj = null;
+          var SUBHEAD_RE = /^(?:项目介绍|数据成果|项目负责模块|核心职责|主要工作|技术栈)\s*[:：]?$/;
+          sections.project.forEach(function (ln) {
+            var dm = ln.match(DATE_RANGE_RE);
+            var isProjHeader = Boolean(dm) && ln.length <= 95 && !/^[•·\-\d]/.test(ln);
+            if (isProjHeader) {
+              var period = dm[1].trim();
+              var title = ln.replace(dm[0], '').replace(/[|｜()（）]+/g, ' ').trim();
+              curProj = {
+                title: (title || '项目经历').slice(0, 80),
+                period: period.slice(0, 60),
+                description: ''
+              };
+              parsedProjects.push(curProj);
+            } else if (curProj) {
+              if (SUBHEAD_RE.test(ln)) {
+                var tag = '【' + ln.replace(/[:：]$/, '') + '】';
+                curProj.description = (curProj.description ? curProj.description + '\n' + tag : tag).slice(0, 1950);
+              } else {
+                curProj.description = (curProj.description ? curProj.description + '\n' + ln : ln).slice(0, 1950);
+              }
+            } else if (!SUBHEAD_RE.test(ln)) {
+              curProj = { title: ln.slice(0, 60), period: '', description: '' };
+              parsedProjects.push(curProj);
+            }
+          });
+          parsedProjects = parsedProjects.slice(0, 8);
+        }
+
+        // 6. 专业技能（优先从「专业技能」段落提取关键词，过滤长句与噪声，再用 KNOWN_SKILLS 补齐）
+        var foundSkills = [];
+        function addSkill(tok) {
+          var s = String(tok || '').replace(/^[•·\-*\s]+/, '').replace(/[。；;，,]+$/, '').trim();
+          if (!s || s.length < 2 || s.length > 24) { return; }
+          if (/^(?:以|结合|熟悉|掌握|了解|具备|使用|能够|参与|负责|完成|支持)/.test(s)) { return; }
+          if (foundSkills.length >= 30) { return; }
+          if (!foundSkills.some(function (x) { return x.toLowerCase() === s.toLowerCase(); })) {
+            foundSkills.push(s);
+          }
+        }
         KNOWN_SKILLS.forEach(function (kw) {
-          if (foundSkills.length >= 20) { return; }
           var re = /^[A-Za-z0-9.+]+$/.test(kw)
             ? new RegExp('(^|[^A-Za-z0-9])' + kw.replace(/[.+]/g, '\\$&') + '([^A-Za-z0-9]|$)', 'i')
             : null;
-          var hit = re ? re.test(text) : text.indexOf(kw) >= 0;
-          if (hit && !foundSkills.some(function (x) { return x.toLowerCase() === kw.toLowerCase(); })) {
-            foundSkills.push(kw);
-          }
+          if (re ? re.test(text) : text.indexOf(kw) >= 0) { addSkill(kw); }
         });
-
-        var eduLine = text.match(/(?:教育经历|教育背景|学历)[：:\s]*([^\n]+)/);
-        var education = eduLine && eduLine[1] ? eduLine[1].trim().slice(0, 120) : '';
-
-        var summaryLine = text.match(/(?:个人简介|自我介绍|求职意向)[：:\s]*([^\n]+)/);
-        var summary = summaryLine && summaryLine[1]
-          ? summaryLine[1].trim().slice(0, 380)
-          : lines.slice(0, 3).join('，').slice(0, 200);
-
-        var parsedProjects = [];
-        var projBlock = text.match(/(?:项目经历|代表项目|课程项目)[：:\s]*([\s\S]*?)(?=(?:实习经历|工作经历|教育经历|教育背景|自我评价|获奖|$))/);
-        if (projBlock && projBlock[1]) {
-          projBlock[1].split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 4)
-            .forEach(function (pl) {
-              var cleaned = pl.replace(/^[-*•\d.]+\s*/, '');
-              var m = cleaned.match(/^([^：:(（]{2,40})[（(]?(\d{4}[^）)]*)?[）)]?[：:\s-]*(.*)$/);
-              parsedProjects.push({
-                title: (m && m[1] ? m[1].trim() : cleaned.slice(0, 30)),
-                period: (m && m[2] ? m[2].trim().slice(0, 50) : ''),
-                description: (m && m[3] ? m[3].trim().slice(0, 280) : cleaned.slice(0, 280))
-              });
+        if (sections.skill.length) {
+          sections.skill.forEach(function (ln) {
+            var body = ln.replace(/^[•·\-*]+\s*/, '').replace(/^[^：:]{2,14}[：:]\s*/, '');
+            body.split(/[、,，;；|\/（）()]+/).forEach(function (tok) {
+              var s = tok.trim();
+              if (s.length <= 18) { addSkill(s); }
             });
+          });
         }
 
-        var parsedInterns = [];
-        var internBlock = text.match(/(?:实习经历|工作经历)[：:\s]*([\s\S]*?)(?=(?:项目经历|教育经历|教育背景|专业技能|自我评价|获奖|$))/);
-        if (internBlock && internBlock[1]) {
-          internBlock[1].split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 3)
-            .forEach(function (il) {
-              var cleaned = il.replace(/^[-*•\d.]+\s*/, '');
-              parsedInterns.push({
-                company: cleaned.split(/[|｜\/,，\s-]+/)[0].slice(0, 40),
-                role: '实习生',
-                period: '',
-                description: cleaned.slice(0, 400)
-              });
-            });
+        // 7. 自我评价 & 个人简介
+        var selfReview = sections.review.join('\n').slice(0, 1480);
+        var summary = '';
+        if (sections.summary.length) {
+          summary = sections.summary.join(' ').slice(0, 980);
+        } else if (selfReview) {
+          var firstSentence = selfReview.split(/[。\n]/)[0];
+          summary = (firstSentence ? firstSentence + '。' : selfReview).slice(0, 260);
         }
+
+        var roleHint = (parsedInterns[0] && parsedInterns[0].role) ? parsedInterns[0].role : '求职简历';
+        var title = name ? (name + ' - ' + roleHint).slice(0, 80) : '个人简历';
 
         return {
           name: name,
-          title: (name ? name + ' - 求职简历' : '导入生成简历'),
+          title: title,
           phone: phoneMatch ? phoneMatch[0] : '',
           email: emailMatch ? emailMatch[0] : '',
           github: ghMatch ? ghMatch[0] : '',
-          education: education,
+          education: educationSummary,
+          education_items: parsedEduItems.slice(0, 6),
           summary: summary,
-          skills: foundSkills.slice(0, 20),
+          self_review: selfReview,
+          skills: foundSkills.slice(0, 30),
           projects: parsedProjects,
-          internships: parsedInterns
+          internships: parsedInterns.slice(0, 8)
         };
       }
 
@@ -1489,7 +1620,7 @@
         parsedImport = parseResumeText(raw);
         if (!parsedImport) {
           document.getElementById('import-resume-apply').disabled = true;
-          API.showMessage(msg, '请先粘贴简历文本或上传 .txt/.md/.json 文件。', true);
+          API.showMessage(msg, '请先粘贴简历文本或上传 .pdf/.docx/.txt/.md/.json 文件。', true);
           return;
         }
         var parts = [];
@@ -1500,6 +1631,7 @@
         parts.push('技能：' + String((parsedImport.skills || []).length) + ' 项');
         parts.push('项目：' + String((parsedImport.projects || []).length) + ' 段');
         parts.push('实习：' + String((parsedImport.internships || []).length) + ' 段');
+        if (parsedImport.self_review) { parts.push('自评：已提取'); }
         box.textContent = '已识别 → ' + parts.join(' ｜ ');
         document.getElementById('import-resume-apply').disabled = false;
         API.showMessage(msg, '解析完成，请核对摘要后点击「一键回填到表单」。', false);
@@ -1651,7 +1783,7 @@
             existing[rid] = true;
             var opt = document.createElement('option');
             opt.value = rid;
-            opt.textContent = String(item.title || rid) + ' (' + rid.slice(0, 12) + ')';
+            opt.textContent = String(item.title || '未命名简历');
             select.appendChild(opt);
           });
         });
@@ -1705,9 +1837,50 @@
         document.getElementById('import-resume-file').addEventListener('change', function (ev) {
           var file = ev.target.files && ev.target.files[0];
           if (!file) { return; }
+          var msg = document.getElementById('import-resume-msg');
+          var rawEl = document.getElementById('import-resume-raw');
+          var lower = String(file.name || '').toLowerCase();
+          if (lower.endsWith('.doc') && !lower.endsWith('.docx')) {
+            API.showMessage(msg, '暂不支持旧版 .doc 格式，请在 Word 或 WPS 中另存为 .docx 或 .pdf 后上传。', true);
+            ev.target.value = '';
+            return;
+          }
+          if (lower.endsWith('.pdf') || lower.endsWith('.docx')) {
+            if (file.size > 5 * 1024 * 1024) {
+              API.showMessage(msg, '简历文件不得超过 5MB，请压缩后再试。', true);
+              ev.target.value = '';
+              return;
+            }
+            API.showMessage(msg, '正在解析 ' + file.name + ' …', false);
+            var fd = new FormData();
+            fd.append('file', file);
+            var token = API.getToken ? API.getToken() : '';
+            var headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+            fetch('/api/v1/resumes/extract-text', {
+              method: 'POST',
+              headers: headers,
+              body: fd
+            }).then(function (resp) {
+              return resp.json().catch(function () { return {}; }).then(function (body) {
+                return { ok: resp.ok && body && body.code === 'OK', status: resp.status, body: body };
+              });
+            }).then(function (result) {
+              if (!result.ok) {
+                var errMsg = (result.body && result.body.message) || ('解析失败（HTTP ' + result.status + '）');
+                API.showMessage(msg, errMsg, true);
+                return;
+              }
+              var extracted = (result.body && result.body.data && result.body.data.text) || '';
+              rawEl.value = extracted;
+              previewImport();
+            }).catch(function () {
+              API.showMessage(msg, '文件解析请求失败，请检查网络连接后重试。', true);
+            });
+            return;
+          }
           var reader = new FileReader();
           reader.onload = function () {
-            document.getElementById('import-resume-raw').value = String(reader.result || '');
+            rawEl.value = String(reader.result || '');
             previewImport();
           };
           reader.readAsText(file, 'utf-8');
@@ -1816,7 +1989,7 @@
         if (skills.some(function (x) { return x.toLowerCase() === name.toLowerCase(); })) {
           API.showMessage(msgEl, '该技能已在列表中', true); return;
         }
-        if (skills.length >= 20) { API.showMessage(msgEl, '技能最多 20 项', true); return; }
+        if (skills.length >= 30) { API.showMessage(msgEl, '技能最多 30 项', true); return; }
         skills.push(name); input.value = ''; renderSkills(); scheduleLocalPreview();
       });
       document.getElementById('add-project-btn').addEventListener('click', function () {

@@ -21,7 +21,7 @@ if _HAS_PYDANTIC:
 
     class ProjectItem(BaseModel):
         title: str = Field(..., min_length=1, max_length=80, description="项目名称")
-        description: str = Field(default="", max_length=300, description="项目描述")
+        description: str = Field(default="", max_length=2000, description="项目描述")
         period: str = Field(default="", max_length=60, description="项目时间（可选）")
 
     class EducationItem(BaseModel):
@@ -29,13 +29,13 @@ if _HAS_PYDANTIC:
         degree: str = Field(default="", max_length=40, description="学历，如 本科")
         major: str = Field(default="", max_length=60, description="专业")
         period: str = Field(default="", max_length=60, description="起止时间")
-        description: str = Field(default="", max_length=300, description="学校简介/主干课程")
+        description: str = Field(default="", max_length=600, description="学校简介/主干课程")
 
     class InternshipItem(BaseModel):
         company: str = Field(..., min_length=1, max_length=80, description="公司名称")
         role: str = Field(default="", max_length=60, description="岗位名称")
         period: str = Field(default="", max_length=60, description="起止时间")
-        description: str = Field(default="", max_length=600, description="实习描述")
+        description: str = Field(default="", max_length=2000, description="实习描述")
 
     class CustomFieldItem(BaseModel):
         label: str = Field(default="", max_length=32, description="自定义字段名")
@@ -58,8 +58,8 @@ if _HAS_PYDANTIC:
 
     class ResumeCreateRequest(BaseModel):
         title: str = Field(..., min_length=1, max_length=80, description="简历标题")
-        summary: str = Field(..., min_length=1, max_length=400, description="个人简介")
-        skills: List[str] = Field(..., max_length=20, description="技能列表")
+        summary: str = Field(..., min_length=1, max_length=1000, description="个人简介")
+        skills: List[str] = Field(..., max_length=30, description="技能列表")
         projects: List[ProjectItem] = Field(default_factory=list, max_length=8,
                                             description="项目经历")
         education: str = Field(default="", max_length=120, description="教育经历（旧字段，兼容）")
@@ -75,7 +75,7 @@ if _HAS_PYDANTIC:
                                                       description="结构化教育经历")
         internships: List[InternshipItem] = Field(default_factory=list, max_length=8,
                                                   description="实习经历")
-        self_review: str = Field(default="", max_length=600, description="自我评价")
+        self_review: str = Field(default="", max_length=1500, description="自我评价")
         # RESUME-UI-02：模块可见性/排序、头部布局、自定义字段与自定义模块（全部可选）
         basic_layout: str = Field(default="right", max_length=16, description="头部布局 left/center/right")
         hide_photo: bool = Field(default=False, description="是否隐藏头像")

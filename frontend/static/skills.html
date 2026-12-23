@@ -83,7 +83,7 @@
         </div>
         <h3>4 周学习路线图（规则生成的模拟计划）</h3>
         <ul class="list" id="gap-roadmap"></ul>
-        <p class="status-foot">规则生成 / 需人工核对：周次为前端固定模板，非 AI 输出、非学习建议，仅供演示；计划不落盘、不计入验收证据。</p>
+        <p class="status-foot">规则生成 / 需人工核对：以下学习路线为参考模板，请结合个人基础灵活调整。</p>
       </section>
     </div>
   </main>
@@ -188,7 +188,7 @@
           };
         });
         if (!picked.length) {
-          API.showMessage(msg, '本次分析没有置信度 ≥0.8 的技能，未写入。', true);
+          API.showMessage(msg, '本次分析未识别到高匹配度技能，未写入。', true);
           return;
         }
         window.CareerUI.setLoading(btn, true);
@@ -296,10 +296,6 @@
             name.className = 'tag';
             name.textContent = String(item.name || '');
             li.appendChild(name);
-            var conf = document.createElement('span');
-            conf.className = 'muted';
-            conf.textContent = ' 置信度 ' + String(item.confidence) + ' ｜ 来源 ' + String(item.source || '');
-            li.appendChild(conf);
             ul.appendChild(li);
           });
           var names = skills.map(function (item) { return String(item.name || ''); })

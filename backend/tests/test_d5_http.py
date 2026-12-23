@@ -108,8 +108,8 @@ class D5HttpTests(unittest.TestCase):
     def test_03_openapi_has_19_paths(self) -> None:
         spec = self.app.openapi()
         paths = sorted(spec.get("paths", {}).keys())
-        # 原 19 条 + P0/P1 新增 5 条路径 = 24
-        self.assertEqual(len(paths), 24)
+        # 原 19 条 + P0/P1 新增 5 条 + FEAT-IMPORT-JOBS-01 新增 extract-text = 25
+        self.assertEqual(len(paths), 25)
         self.assertIn("/api/v1/usage/export", paths)
         self.assertIn("/api/v1/recommendations/download", paths)
         print("openapi_path_count:", len(paths))

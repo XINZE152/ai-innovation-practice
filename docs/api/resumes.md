@@ -399,3 +399,62 @@ Authorization: Bearer <token>
 **迁移方式**：无需迁移。`ResumeService._decode()` 用 `raw.get()` 给默认值，旧 `resumes.json` 原样可读；渲染时 `name` 缺省用 `title`、`education_items` 缺省用 `education` 字符串，不静默重建、不覆盖既有数据（7.2）。
 
 **兼容性自检**：URL / Method / 权限 / 统一信封 / 19 条路径均未变；旧客户端提交旧字段仍 201/200；旧简历 `GET` 与 `GET /html` 仍正常。
+
+
+---
+
+#### 上传已有简历文件提取纯文本（`FEAT-IMPORT-JOBS-01`）
+
+**基本信息**：
+- 用途：将用户上传的 PDF（`.pdf`）、Word（`.docx`）或纯文本（`.txt` / `.md` / `.json`）简历在内存中提取为纯文本，供前端回填到简历表单；**绝不落盘、不记录正文日志**。
+- 完整 URL：`POST /api/v1/resumes/extract-text`
+- HTTP Method：`POST`
+- 是否需要登录：是（`Authorization: Bearer <token>`）
+- 所需角色/权限：`RESUME_WRITE_SELF`（与创建简历一致，受 `STUDENT_FEATURE_ALLOWED_ROLES` 约束）
+- Content-Type：`multipart/form-data`
+- 成功状态码：`200`
+
+**请求参数**：
+
+| 参数 | 位置 | 类型 | 必填 | 默认值 | 校验规则 | 业务含义 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `file` | form-data | binary | 是 | 无 | 扩展名白名单 `.pdf`/`.docx`/`.txt`/`.md`/`.json`；大小 ≤ 5MB；校验文件魔数（`%PDF-` / `PK\x03\x04`）；旧版 `.doc` 返回 422 引导另存为 `.docx` 或 `.pdf` | 待提取文本的简历文件 |
+
+**请求示例**：
+- 合法：`POST /api/v1/resumes/extract-text`，Headers：`Authorization: Bearer <token>`，Body：`multipart/form-data` 字段 `file=@resume.pdf`。
+- 非法：未带令牌 → `401 E_UNAUTHORIZED`；上传 `.exe` 或空文件或超过 5MB → `422 E_INVALID_PARAM`。
+
+**返回参数**（`data` 内部结构）：
+
+| 字段 | 类型 | 必返 | 空值含义 | 业务含义 | 示例值 |
+| --- | --- | --- | --- | --- | --- |
+| `filename` | string | 是 | 无 | 规范化后的文件名（不含路径） | `"zhangsan_resume.pdf"` |
+| `file_type` | string | 是 | 无 | 识别的文件类型（`pdf`/`docx`/`txt`/`md`/`json`） | `"pdf"` |
+| `text` | string | 是 | 无 | 提取出的纯文本内容（上限 30000 字） | `"张三 | 13800000000..."` |
+| `char_count` | integer | 是 | 无 | 提取文本字符数 | `620` |
+| `truncated` | boolean | 是 | 无 | 是否因超过 30000 字被截断 | `false` |
+
+**返回示例**：
+```json
+{
+  "code": "OK",
+  "message": "ok",
+  "trace_id": "trc_...",
+  "data": {
+    "filename": "zhangsan_resume.pdf",
+    "file_type": "pdf",
+    "text": "张三 | 13800000000 | zhangsan@example.com\n教育经历：...",
+    "char_count": 620,
+    "truncated": false
+  }
+}
+```
+
+**使用方法与业务规则**：
+- 纯内存解析，接口不修改数据库、不写临时文件、不计入 `usage_events`。
+- 扫描图片版 PDF 若无法提取文字，返回 `422 E_INVALID_PARAM` 并提示用户先转文字或直接复制粘贴。
+
+**错误**：
+- `401 E_UNAUTHORIZED`：未登录或令牌失效。
+- `403 E_FORBIDDEN`：当前角色无简历写权限。
+- `422 E_INVALID_PARAM`：文件为空、超 5MB、格式不在白名单、魔数不符、旧版 `.doc` 或扫描版无文字 PDF。

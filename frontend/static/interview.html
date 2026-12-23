@@ -36,7 +36,7 @@
     <p class="page-sub">关联简历即可生成针对性一面、二面追问，支持在线录音与完成后自动生成复盘报告。</p>
 
     <p class="notice-box" id="mock-warning">
-      浏览器朗读 + 本地录音回放，非 AI 语音合成；语音 Provider 为 Mock，转写结果需人工核对，不构成真实 AI 面试结论。
+      浏览器朗读 + 本地录音回放，当前为模拟语音模式，转写结果需人工核对，不构成真实 AI 面试结论。
     </p>
 
     <section class="video-stage" id="video-stage" hidden>
@@ -170,7 +170,7 @@
       var answerBtn = document.getElementById('answer-btn');
       var player = document.getElementById('player');
       var audioObjectUrl = '';
-      var MOCK_NOTICE = '浏览器朗读 + 本地录音回放，非 AI 语音合成；语音 Provider 为 Mock，'
+      var MOCK_NOTICE = '浏览器朗读 + 本地录音回放，当前为模拟语音模式，'
         + '转写结果需人工核对，不构成真实 AI 面试结论。';
 
       var STATE_LABELS = {
@@ -204,7 +204,7 @@
         if (gate) {
           var enabled = !!gate.production_enabled;
           document.getElementById('mock-warning').textContent = enabled
-            ? '真实语音 Provider 已启用；作答与复盘结果仍需人工核对。'
+            ? '语音转写服务已启用；作答与复盘结果仍需人工核对。'
             : MOCK_NOTICE;
         }
       }
@@ -525,7 +525,7 @@
             seen[rid] = true;
             var opt = document.createElement('option');
             opt.value = rid;
-            opt.textContent = String(item.title || rid) + ' (' + rid.slice(0, 12) + ')';
+            opt.textContent = String(item.title || '未命名简历');
             picker.appendChild(opt);
           });
           var curInput = document.getElementById('resume-id');
@@ -545,7 +545,8 @@
             opt.value = iid;
             var scoreText = (item.overall_score !== null && item.overall_score !== undefined)
               ? (' · ' + String(item.overall_score) + '分') : '';
-            opt.textContent = iid.slice(0, 12) + ' · ' + String(item.state || '') + ' · 第' + String(item.round || 1) + '面' + scoreText;
+            var stateLabel = STATE_LABELS[item.state] || '进行中';
+            opt.textContent = '第' + String(item.round || 1) + '面 · ' + stateLabel + scoreText;
             itvPicker.appendChild(opt);
           });
         });

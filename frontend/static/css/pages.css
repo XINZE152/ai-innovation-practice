@@ -1260,3 +1260,70 @@ body.auth-page {
   border-radius: var(--radius-xs);
   font-size: var(--text-sm);
 }
+
+
+/* ==========================================================================
+   6. 企业需求页顶部双栏（示例岗位库 + 主流招聘平台直达）
+   ========================================================================== */
+.jobs-top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .jobs-top-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.platform-link-list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.platform-link-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  transition: border-color var(--duration-fast) var(--ease-default),
+              background-color var(--duration-fast) var(--ease-default),
+              transform var(--duration-fast) var(--ease-default);
+}
+
+.platform-link-card strong {
+  display: block;
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.platform-link-card .muted {
+  display: block;
+  font-size: var(--text-xs);
+  margin-top: 2px;
+}
+
+.platform-link-card:hover {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+  transform: translateY(-1px);
+}
+
+.platform-link-card:hover strong,
+.platform-link-card:hover .tag {
+  color: var(--color-primary);
+}

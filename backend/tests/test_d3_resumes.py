@@ -99,8 +99,8 @@ class D3ResumeTests(TempDataMixin, unittest.TestCase):
 
         too_long = dict(
             VALID,
-            summary="熟悉大模型应用与数据处理。" * 20,
-            projects=[{"title": f"项目{i}", "description": "负责模型接入与效果验证。" * 12}
+            summary="熟悉大模型应用与数据处理。" * 60,
+            projects=[{"title": f"项目{i}", "description": "负责模型接入与效果验证与线上稳定性优化。" * 80}
                       for i in range(8)],
         )
         status, body = dispatch(
@@ -116,7 +116,7 @@ class D3ResumeTests(TempDataMixin, unittest.TestCase):
             dict(VALID, title=""),
             dict(VALID, summary=""),
             dict(VALID, skills=["A", "a"]),
-            dict(VALID, skills=[f"S{i}" for i in range(21)]),
+            dict(VALID, skills=[f"S{i}" for i in range(31)]),
             dict(VALID, projects=[{"title": ""}]),
             {},
         ):

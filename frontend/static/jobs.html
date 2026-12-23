@@ -34,8 +34,8 @@
   <main class="container">
     <h1 class="page-title">企业人才需求</h1>
     <p class="page-sub">浏览示例岗位，或录入你了解的企业需求。</p>
-    <div class="grid">
-      <section class="card span-2" id="sample-jobs">
+    <div class="jobs-top-grid">
+      <section class="card" id="sample-jobs">
         <div class="status-head">
           <h2>示例岗位库</h2>
           <span class="status-badge">内置示例 / 仅供演示</span>
@@ -43,6 +43,73 @@
         <p class="muted">以下为内置示例岗位，非实时招聘信息，仅供演示。点击「用这条 JD 分析」即可直接分析岗位技能，无需录入。</p>
         <ul class="list" id="sample-job-list"></ul>
       </section>
+
+      <aside class="card" id="job-platforms">
+        <div class="status-head">
+          <h2>主流招聘平台直达</h2>
+          <span class="status-badge">外部官方入口</span>
+        </div>
+        <p class="muted">牛客网、BOSS直聘等平台未开放公开岗位 API，且本系统不抓取第三方数据。可从下方直达官网挑选心仪岗位，复制 JD 后粘贴到下方「一键解析并回填」。</p>
+        <ul class="platform-link-list">
+          <li>
+            <a class="platform-link-card" href="https://www.nowcoder.com/jobs/recommend/campus" target="_blank" rel="noopener noreferrer">
+              <div>
+                <strong>牛客网 · 校招 / 实习</strong>
+                <span class="muted">互联网、AI 算法与研发校招首选</span>
+              </div>
+              <span class="tag">直达 →</span>
+            </a>
+          </li>
+          <li>
+            <a class="platform-link-card" href="https://www.zhipin.com/" target="_blank" rel="noopener noreferrer">
+              <div>
+                <strong>BOSS 直聘</strong>
+                <span class="muted">覆盖全国实习与全职岗位，岗位 JD 丰富</span>
+              </div>
+              <span class="tag">直达 →</span>
+            </a>
+          </li>
+          <li>
+            <a class="platform-link-card" href="https://www.shixiseng.com/" target="_blank" rel="noopener noreferrer">
+              <div>
+                <strong>实习僧</strong>
+                <span class="muted">专注高校大学生实习与校招机会</span>
+              </div>
+              <span class="tag">直达 →</span>
+            </a>
+          </li>
+          <li>
+            <a class="platform-link-card" href="https://www.ncss.cn/" target="_blank" rel="noopener noreferrer">
+              <div>
+                <strong>24365 国家大学生就业服务平台</strong>
+                <span class="muted">教育部官方校招与国企/科研院所岗位</span>
+              </div>
+              <span class="tag">直达 →</span>
+            </a>
+          </li>
+          <li>
+            <a class="platform-link-card" href="https://maimai.cn/jobs" target="_blank" rel="noopener noreferrer">
+              <div>
+                <strong>脉脉招聘</strong>
+                <span class="muted">AI 大模型与科技大厂高薪热招</span>
+              </div>
+              <span class="tag">直达 →</span>
+            </a>
+          </li>
+          <li>
+            <a class="platform-link-card" href="https://xiaoyuan.zhaopin.com/" target="_blank" rel="noopener noreferrer">
+              <div>
+                <strong>智联招聘 · 校园</strong>
+                <span class="muted">国央企、名企春招/秋招与实习汇总</span>
+              </div>
+              <span class="tag">直达 →</span>
+            </a>
+          </li>
+        </ul>
+      </aside>
+    </div>
+
+    <div class="grid">
 
       <section class="card">
         <h2>录入需求</h2>

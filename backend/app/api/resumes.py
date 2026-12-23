@@ -8,6 +8,12 @@ from app.core.errors import success
 from app.core.security import Permission, Principal, require
 from app.schemas.common import Envelope, to_dict
 from app.schemas.resumes import ResumeCreateRequest
+from app.services.resume_extract import extract_resume_text
+
+try:
+    from fastapi import UploadFile
+except ImportError:  # pragma: no cover
+    UploadFile = Any  # type: ignore[assignment,misc]
 
 Response = Tuple[int, Dict[str, Any]]
 
@@ -37,8 +43,15 @@ def export_pdf_handler(resume_id: Any, principal: Any, service: Any) -> Response
     return 200, success(service.export_pdf(resume_id, principal))
 
 
+def extract_text_handler(filename: str, raw: bytes, principal: Any) -> Response:
+    if principal is None or principal.anonymous or not principal.user_id:
+        from app.core.errors import ApiError, ErrorCode
+        raise ApiError(ErrorCode.UNAUTHORIZED, "需要登录", 401)
+    return 200, success(extract_resume_text(filename, raw))
+
+
 def attach_routes(app: Any, runtime: Any) -> None:
-    from fastapi import APIRouter, Depends, Header
+    from fastapi import APIRouter, Depends, File, Header
     from fastapi.responses import JSONResponse
 
     router = APIRouter(prefix="/api/v1/resumes", tags=["D3-05 resumes"])
@@ -62,6 +75,17 @@ def attach_routes(app: Any, runtime: Any) -> None:
     ):
         status, payload = dispatch(
             create_resume_handler, body, principal, runtime.resumes
+        )
+        return JSONResponse(status_code=status, content=payload)
+
+    @router.post("/extract-text", response_model=Envelope)
+    async def extract_resume_file_text(
+        file: UploadFile = File(...),
+        principal: Principal = Depends(current_user),
+    ):
+        raw = await file.read()
+        status, payload = dispatch(
+            extract_text_handler, file.filename or "resume", raw, principal
         )
         return JSONResponse(status_code=status, content=payload)
 
