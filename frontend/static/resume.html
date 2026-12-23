@@ -999,20 +999,25 @@
       }
 
       /* ---------- 表单收集与本地即时 A4 预览 ---------- */
+      function getVal(id) {
+        var el = document.getElementById(id);
+        return el ? String(el.value || '').trim() : '';
+      }
+
       function payload() {
         return {
-          title: document.getElementById('title').value.trim(),
-          summary: document.getElementById('summary').value.trim(),
+          title: getVal('title'),
+          summary: getVal('summary'),
           skills: skills.slice(),
           projects: projects.map(function (item) {
             return {title: (item.title || '').trim(), description: (item.description || '').trim(),
                     period: (item.period || '').trim()};
           }),
-          education: document.getElementById('education').value.trim(),
-          name: document.getElementById('name').value.trim(),
-          phone: document.getElementById('phone').value.trim(),
-          email: document.getElementById('email').value.trim(),
-          github: document.getElementById('github').value.trim(),
+          education: getVal('education'),
+          name: getVal('name'),
+          phone: getVal('phone'),
+          email: getVal('email'),
+          github: getVal('github'),
           photo: photoData,
           theme: theme,
           education_items: educationItems.map(function (item) {
@@ -1021,7 +1026,7 @@
           internships: internships.map(function (item) {
             var out = {}; Object.keys(item).forEach(function (k) { out[k] = (item[k] || '').trim(); }); return out;
           }),
-          self_review: document.getElementById('self_review').value.trim(),
+          self_review: getVal('self_review'),
           basic_layout: basicLayout,
           hide_photo: hidePhoto,
           hidden_fields: hiddenFields.slice(),
@@ -1172,6 +1177,7 @@
       function scheduleLocalPreview() {
         if (previewTimer) { window.clearTimeout(previewTimer); }
         previewTimer = window.setTimeout(function () {
+          if (!document.getElementById('title')) { return; }
           window.__lastPreviewHtml = buildLocalPreviewHtml(payload());
           applyPreviewDensity();
         }, 200);
@@ -1366,7 +1372,7 @@
         window.CareerUI.getRecentResumes().forEach(function (item) {
           var opt = document.createElement('option');
           opt.value = item.id;
-          opt.textContent = item.title + ' (' + item.id.slice(0, 12) + ')';
+          opt.textContent = String(item.title || '未命名简历');
           sel.appendChild(opt);
         });
       }

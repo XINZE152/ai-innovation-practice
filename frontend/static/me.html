@@ -316,7 +316,7 @@
           var meta = document.createElement('div');
           meta.className = 'muted';
           meta.textContent = '导出授权：' + (item.export_authorized ? '已开启' : '未开启')
-            + ' ｜ 时间段匹配：' + String(item.period_matched);
+            + ' ｜ 时间段匹配：' + (item.period_matched ? '是' : '否');
           li.appendChild(meta);
           ul.appendChild(li);
           // P0-2：仅把已开启导出授权的候选人加入定制简历预览下拉框
