@@ -48,6 +48,7 @@ class TempDataMixin:
             login_rate_limit=50,
             audio_temp_dir=str(self.data_dir / "audio_tmp"),
             allow_public_teacher_registration=True,
+            log_to_file=False,
         )
         values.update(overrides)
         return make_test_settings(reset=should_reset, **values)

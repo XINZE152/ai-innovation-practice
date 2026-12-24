@@ -7,14 +7,18 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import logging
 import re
 import threading
+import time
 from typing import Any, Dict, Iterator, Sequence, Tuple
 
 import pymysql
 from pymysql.cursors import DictCursor
 
 from app.config import Settings
+
+logger = logging.getLogger("app.db")
 
 REQUIRED_TABLES: Tuple[str, ...] = (
     "users",
@@ -172,6 +176,13 @@ def connect_mysql(
     try:
         return pymysql.connect(**kwargs)
     except Exception as exc:  # noqa: BLE001
+        logger.error(
+            "db.connect_failed host=%s port=%s db=%s error_type=%s",
+            host,
+            port,
+            database or "",
+            type(exc).__name__,
+        )
         raise StorageError(
             f"连接 MySQL 失败（{host}:{port}/{database or ''}）：{exc}"
         ) from exc
@@ -202,6 +213,92 @@ def ensure_database_and_tables(
     return REQUIRED_TABLES
 
 
+def _sql_preview(query: Any, max_len: int = 200) -> str:
+    """压缩 SQL 空白并截断，绝不包含绑定参数值，防敏感信息泄露。"""
+    text = " ".join(str(query or "").split())
+    return text[:max_len] + ("..." if len(text) > max_len else "")
+
+
+class _LoggingCursor:
+    """轻量游标代理：记录慢查询（>= slow_query_ms）与 SQL 异常（不打印参数值）。"""
+
+    def __init__(self, inner: DictCursor, slow_query_ms: int) -> None:
+        self._inner = inner
+        self._slow_query_ms = max(0, int(slow_query_ms))
+
+    def execute(self, query: Any, args: Any = None) -> int:
+        start = time.perf_counter()
+        try:
+            result = self._inner.execute(query, args)
+        except Exception as exc:
+            elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+            logger.error(
+                "db.query_error",
+                extra={
+                    "fields": {
+                        "duration_ms": elapsed_ms,
+                        "sql": _sql_preview(query),
+                        "error_type": type(exc).__name__,
+                    }
+                },
+                exc_info=True,
+            )
+            raise
+        elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+        if elapsed_ms >= self._slow_query_ms:
+            logger.warning(
+                "db.slow_query",
+                extra={
+                    "fields": {
+                        "duration_ms": elapsed_ms,
+                        "threshold_ms": self._slow_query_ms,
+                        "rowcount": getattr(self._inner, "rowcount", -1),
+                        "sql": _sql_preview(query),
+                    }
+                },
+            )
+        return result
+
+    def executemany(self, query: Any, args: Any) -> int:
+        start = time.perf_counter()
+        try:
+            result = self._inner.executemany(query, args)
+        except Exception as exc:
+            elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+            logger.error(
+                "db.executemany_error",
+                extra={
+                    "fields": {
+                        "duration_ms": elapsed_ms,
+                        "sql": _sql_preview(query),
+                        "error_type": type(exc).__name__,
+                    }
+                },
+                exc_info=True,
+            )
+            raise
+        elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+        if elapsed_ms >= self._slow_query_ms:
+            logger.warning(
+                "db.slow_executemany",
+                extra={
+                    "fields": {
+                        "duration_ms": elapsed_ms,
+                        "threshold_ms": self._slow_query_ms,
+                        "rowcount": getattr(self._inner, "rowcount", -1),
+                        "sql": _sql_preview(query),
+                    }
+                },
+            )
+        return result
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter(self._inner)
+
+
 class MySQLDatabase:
     """线程安全的 MySQL 连接封装（供全进程各业务服务共享）。"""
 
@@ -211,6 +308,7 @@ class MySQLDatabase:
         self._user = settings.mysql_user
         self._password = settings.mysql_password
         self._database = validate_database_name(settings.mysql_database)
+        self._slow_query_ms = settings.log_slow_query_ms
         self.lock = threading.RLock()
         if verify_schema:
             self.verify_tables()
@@ -233,7 +331,7 @@ class MySQLDatabase:
         conn = self._connect()
         try:
             with conn.cursor() as cur:
-                yield cur
+                yield _LoggingCursor(cur, self._slow_query_ms)
             if commit:
                 conn.commit()
         except Exception as exc:

@@ -18,11 +18,12 @@ build/
 .vite/
 .next/
 
-# 上传与临时文件（含语音面试临时音频）
+# 上传与临时文件（含语音面试临时音频与运行期日志）
 uploads/tmp/
 tmp/
 temp/
 *.log
+backend/logs/
 
 # 本地 JSON 数据文件（含账号哈希、岗位 JD；D2 引入）
 .data/

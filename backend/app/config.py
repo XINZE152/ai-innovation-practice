@@ -51,6 +51,13 @@ _ENV_KEYS = (
     "TEACHER_INVITE_CODE",
     "ALLOW_PUBLIC_TEACHER_REGISTRATION",
     "STUDENT_FEATURE_ALLOWED_ROLES",
+    # 日志配置（LOGGING-01）
+    "LOG_LEVEL",
+    "LOG_DIR",
+    "LOG_TO_FILE",
+    "LOG_BACKUP_DAYS",
+    "LOG_SLOW_QUERY_MS",
+    "CLIENT_LOG_RATE_LIMIT",
 )
 
 
@@ -90,6 +97,13 @@ class Settings:
     recommend_download_limit: int = 50
     frontend_dir: str = "frontend/static"
     usage_export_allowed_roles: Tuple[str, ...] = ("teacher",)
+    # 日志配置（LOGGING-01）
+    log_level: str = "INFO"
+    log_dir: str = "backend/logs"
+    log_to_file: bool = True
+    log_backup_days: int = 14
+    log_slow_query_ms: int = 200
+    client_log_rate_limit: int = 30
 
 
 def _as_roles(values: Mapping[str, str], key: str) -> Tuple[str, ...]:
@@ -169,6 +183,23 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
     if pdf_engine not in ("playwright", "weasyprint"):
         raise ConfigurationError("PDF_ENGINE 仅支持 playwright 或 weasyprint")
 
+    log_level = (merged.get("LOG_LEVEL", "INFO").strip().upper() or "INFO")
+    if log_level not in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
+        raise ConfigurationError(
+            "LOG_LEVEL 仅支持 DEBUG / INFO / WARNING / ERROR / CRITICAL"
+        )
+    log_to_file_raw = merged.get("LOG_TO_FILE", "true").strip().lower()
+    log_to_file = log_to_file_raw not in ("0", "false", "no", "off")
+    log_backup_days = _as_int(merged, "LOG_BACKUP_DAYS", 14)
+    if log_backup_days < 1 or log_backup_days > 365:
+        raise ConfigurationError("LOG_BACKUP_DAYS 必须在 1-365 范围内")
+    log_slow_query_ms = _as_int(merged, "LOG_SLOW_QUERY_MS", 200)
+    if log_slow_query_ms < 0:
+        raise ConfigurationError("LOG_SLOW_QUERY_MS 必须为非负整数")
+    client_log_rate_limit = _as_int(merged, "CLIENT_LOG_RATE_LIMIT", 30)
+    if client_log_rate_limit < 1:
+        raise ConfigurationError("CLIENT_LOG_RATE_LIMIT 必须为正整数")
+
     return Settings(
         session_secret=merged["SESSION_SECRET"].strip(),
         llm_api_key=merged["LLM_API_KEY"].strip(),
@@ -213,4 +244,10 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
         usage_export_allowed_roles=(
             _as_roles(merged, "USAGE_EXPORT_ALLOWED_ROLES") or ("teacher",)
         ),
+        log_level=log_level,
+        log_dir=merged.get("LOG_DIR", "backend/logs").strip() or "backend/logs",
+        log_to_file=log_to_file,
+        log_backup_days=log_backup_days,
+        log_slow_query_ms=log_slow_query_ms,
+        client_log_rate_limit=client_log_rate_limit,
     )

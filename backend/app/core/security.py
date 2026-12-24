@@ -93,6 +93,9 @@ def require(
             return ANONYMOUS_PRINCIPAL
         token = parse_bearer(authorization)
         principal = token_service.verify(token)
+        from app.core.logging_config import set_user_context
+
+        set_user_context(principal.user_id, principal.role.value)
         if allowed is not None and principal.role.value not in allowed:
             from app.core.errors import ApiError, ErrorCode
 

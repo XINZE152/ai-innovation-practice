@@ -13,11 +13,23 @@ D7：/docs 改为**本地自托管 Swagger UI**（jsdelivr 在部分网络不可
 """
 from __future__ import annotations
 
+import logging
+import time
 from typing import Optional
+import uuid
 
 from app.config import Settings, load_settings, resolve_data_path
 from app.core.errors import ApiError, ErrorCode
+from app.core.logging_config import (
+    bind_request_context,
+    configure_logging,
+    is_valid_trace_id,
+    reset_request_context,
+)
 from app.services.runtime import Runtime, build_runtime as _build_runtime
+
+logger = logging.getLogger("app.main")
+http_logger = logging.getLogger("app.http")
 
 APP_TITLE = "AI 赋能职业发展和面试指导产品 API"
 APP_VERSION = "0.7.0"
@@ -47,6 +59,7 @@ def create_app(settings: Optional[Settings] = None):
     from app.api.auth import attach_routes as attach_auth
     from app.api.interviews import attach_routes as attach_interviews
     from app.api.jobs import attach_routes as attach_jobs
+    from app.api.logs import attach_routes as attach_logs
     from app.api.profile import attach_routes as attach_profile
     from app.api.recommendations import attach_routes as attach_recommendations
     from app.api.resumes import attach_routes as attach_resumes
@@ -54,11 +67,104 @@ def create_app(settings: Optional[Settings] = None):
     from app.api.usage import attach_routes as attach_usage
 
     runtime = build_runtime(settings)
+    configure_logging(runtime.settings)
+    logger.info(
+        "app.startup",
+        extra={
+            "fields": {
+                "app_env": runtime.settings.app_env,
+                "llm_provider": runtime.settings.llm_provider,
+                "voice_provider": runtime.settings.voice_provider,
+                "log_level": runtime.settings.log_level,
+                "log_to_file": runtime.settings.log_to_file,
+                "slow_query_ms": runtime.settings.log_slow_query_ms,
+            }
+        },
+    )
     # docs_url/redoc_url 置 None：改用下方自托管版本，避免默认 CDN 依赖
     app = FastAPI(title=APP_TITLE, version=APP_VERSION, docs_url=None, redoc_url=None)
 
+    @app.middleware("http")
+    async def access_log_middleware(request, call_next):
+        incoming_trace = request.headers.get("x-trace-id", "").strip()
+        trace_id = incoming_trace if is_valid_trace_id(incoming_trace) else uuid.uuid4().hex
+        forwarded = request.headers.get("x-forwarded-for", "")
+        client_ip = (
+            forwarded.split(",", 1)[0].strip()
+            if forwarded
+            else str(getattr(request.client, "host", "") or "unknown")
+        )
+        ctx_tokens = bind_request_context(trace_id, client_ip)
+        start = time.perf_counter()
+        path = request.url.path
+        method = request.method
+        user_agent = (request.headers.get("user-agent") or "")[:128]
+        is_static = path.startswith("/static/") or path == "/favicon.ico"
+        try:
+            try:
+                response = await call_next(request)
+            except Exception:  # noqa: BLE001
+                elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+                http_logger.exception(
+                    "http.unhandled_exception %s %s",
+                    method,
+                    path,
+                    extra={
+                        "fields": {
+                            "method": method,
+                            "path": path,
+                            "status_code": 500,
+                            "duration_ms": elapsed_ms,
+                            "user_agent": user_agent,
+                        }
+                    },
+                )
+                err = ApiError(
+                    ErrorCode.INTERNAL_ERROR,
+                    "服务器内部错误，请稍后重试或联系管理员",
+                    500,
+                    trace_id=trace_id,
+                )
+                response = JSONResponse(status_code=500, content=err.to_response())
+                response.headers["X-Trace-Id"] = trace_id
+                return response
+
+            elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+            response.headers["X-Trace-Id"] = trace_id
+            status_code = response.status_code
+            fields = {
+                "method": method,
+                "path": path,
+                "status_code": status_code,
+                "duration_ms": elapsed_ms,
+                "user_agent": user_agent,
+            }
+            if is_static and status_code < 400:
+                http_logger.debug("http.static %s %s -> %d", method, path, status_code, extra={"fields": fields})
+            elif status_code >= 500:
+                http_logger.error("http.request %s %s -> %d", method, path, status_code, extra={"fields": fields})
+            elif status_code >= 400:
+                http_logger.warning("http.request %s %s -> %d", method, path, status_code, extra={"fields": fields})
+            else:
+                http_logger.info("http.request %s %s -> %d", method, path, status_code, extra={"fields": fields})
+            return response
+        finally:
+            reset_request_context(ctx_tokens)
+
     @app.exception_handler(ApiError)
     async def api_error_handler(request, exc: ApiError):
+        fields = {
+            "method": request.method,
+            "path": request.url.path,
+            "error_code": exc.code.value,
+            "http_status": exc.http_status,
+        }
+        if exc.http_status >= 500:
+            http_logger.error("http.api_error %s", exc.code.value, extra={"fields": fields})
+        elif exc.http_status in (401, 403, 429):
+            http_logger.warning("http.api_error %s", exc.code.value, extra={"fields": fields})
+        else:
+            http_logger.info("http.api_error %s", exc.code.value, extra={"fields": fields})
         return JSONResponse(status_code=exc.http_status, content=exc.to_response())
 
     # D4：框架级入参校验失败（Pydantic）也统一为 {code,message,trace_id,data}，
@@ -69,6 +175,20 @@ def create_app(settings: Optional[Settings] = None):
 
         @app.exception_handler(RequestValidationError)
         async def validation_error_handler(request, exc: RequestValidationError):
+            locs = [
+                ".".join(str(part) for part in item.get("loc", ()))
+                for item in exc.errors()[:5]
+            ]
+            http_logger.warning(
+                "http.validation_error",
+                extra={
+                    "fields": {
+                        "method": request.method,
+                        "path": request.url.path,
+                        "error_locs": ",".join(locs),
+                    }
+                },
+            )
             err = ApiError(ErrorCode.INVALID_PARAM, "请求参数校验不通过", 422)
             return JSONResponse(status_code=422, content=err.to_response())
     except ImportError:  # pragma: no cover - FastAPI 可用时才走到这里
@@ -83,6 +203,7 @@ def create_app(settings: Optional[Settings] = None):
     attach_interviews(app, runtime)
     attach_recommendations(app, runtime)
     attach_usage(app, runtime)
+    attach_logs(app, runtime)
 
     _attach_docs(app, runtime.settings)
     _attach_frontend(app, runtime.settings)

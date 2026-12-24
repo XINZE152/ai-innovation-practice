@@ -48,6 +48,14 @@ class ErrorCode(str, Enum):
     NO_AUTHORIZED_STUDENT = "E_NO_AUTHORIZED_STUDENT"
 
 
+def _resolve_trace_id(trace_id: Optional[str]) -> str:
+    if trace_id:
+        return trace_id
+    from app.core.logging_config import get_trace_id
+
+    return get_trace_id() or uuid.uuid4().hex
+
+
 class ApiError(Exception):
     """业务异常。message 只写可对外展示的信息，不暴露系统内部细节。"""
 
@@ -63,7 +71,7 @@ class ApiError(Exception):
         self.message = message
         self.http_status = http_status
         self.data: Dict[str, Any] = dict(data or {})
-        self.trace_id = trace_id or uuid.uuid4().hex
+        self.trace_id = _resolve_trace_id(trace_id)
         super().__init__(message)
 
     def to_response(self) -> Dict[str, Any]:
@@ -80,6 +88,6 @@ def success(data: Any = None, trace_id: Optional[str] = None) -> Dict[str, Any]:
     return {
         "code": SUCCESS_CODE,
         "message": SUCCESS_MESSAGE,
-        "trace_id": trace_id or uuid.uuid4().hex,
+        "trace_id": _resolve_trace_id(trace_id),
         "data": {} if data is None else data,
     }

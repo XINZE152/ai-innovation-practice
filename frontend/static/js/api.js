@@ -16,6 +16,12 @@
   var DISPLAY_NAME_KEY = 'career_display_name';
   var DEFAULT_TIMEOUT_MS = 8000;
   var NETWORK_ISSUE_CODES = ['E_OFFLINE', 'E_NETWORK', 'E_TIMEOUT'];
+  var CLIENT_LOG_PATH = '/api/v1/logs/client';
+  var CLIENT_LOG_WINDOW_MS = 60000;
+  var CLIENT_LOG_MAX_PER_MIN = 10;
+  var CLIENT_LOG_DEDUPE_MS = 10000;
+  var _clientLogTimestamps = [];
+  var _clientLogRecent = {};
 
   // PRELAUNCH-01：分级超时规则。只按路径匹配（去掉 query），顺序即优先级。
   // 真实 LLM 分析、Playwright PDF 渲染、批量下载较慢 → 30s；5 MiB 音频上传 → 60s。
@@ -186,12 +192,21 @@
           ok: resp.ok && payload.code === 'OK',
           code: payload.code || '',
           message: payload.message || '',
-          trace_id: payload.trace_id || '',
+          trace_id: payload.trace_id || resp.headers.get('X-Trace-Id') || '',
           data: payload.data || {},
           status: resp.status
         };
         cleanupTimer();
         if (result.ok) { hideNetworkBanner(); }
+        if (resp.status >= 500 && String(path || '').indexOf(CLIENT_LOG_PATH) !== 0) {
+          reportClientError({
+            level: 'error',
+            event: 'api_error',
+            message: 'HTTP ' + resp.status + ' ' + (result.code || 'E_INTERNAL_ERROR'),
+            source: String(path || '').split('?')[0],
+            client_trace_id: result.trace_id
+          });
+        }
         // 只有服务端真的返回 401 才清令牌并跳转；网络类错误不会走到这里
         if (resp.status === 401 && options.auth !== false) {
           redirectToLogin({ expired: true });
@@ -207,7 +222,104 @@
         ? '请求超时：请确认后端服务仍在运行，然后重试（登录态已保留）。'
         : '网络异常：请检查连接后重试（登录态已保留）。';
       showNetworkBanner(message);
+      if (String(path || '').indexOf(CLIENT_LOG_PATH) !== 0) {
+        reportClientError({
+          level: 'warn',
+          event: timedOut ? 'api_timeout' : 'api_network_error',
+          message: code,
+          source: String(path || '').split('?')[0]
+        });
+      }
       return { ok: false, code: code, message: message, trace_id: '', data: {}, status: 0 };
+    });
+  }
+
+  /**
+   * 静默上报前端异常到 POST /api/v1/logs/client（LOGGING-01）。
+   * - 防死循环：忽略上报接口自身错误；
+   * - 前端节流：每分钟最多 10 条，相同 event+message 10 秒内去重；
+   * - 不携带表单内容/密码，仅上报当前 pathname（剥离 query）。
+   */
+  function reportClientError(info) {
+    try {
+      if (!info || typeof global.fetch !== 'function') { return; }
+      if (global.navigator && global.navigator.onLine === false) { return; }
+      var source = String(info.source || '').split('?')[0].slice(0, 200);
+      if (source.indexOf(CLIENT_LOG_PATH) === 0) { return; }
+
+      var event = String(info.event || 'js_error').trim().slice(0, 64) || 'js_error';
+      var message = String(info.message || 'unknown_error').trim().slice(0, 500) || 'unknown_error';
+      var now = Date.now();
+
+      var dedupeKey = event + '|' + message;
+      if (_clientLogRecent[dedupeKey] && (now - _clientLogRecent[dedupeKey]) < CLIENT_LOG_DEDUPE_MS) {
+        return;
+      }
+      _clientLogRecent[dedupeKey] = now;
+
+      _clientLogTimestamps = _clientLogTimestamps.filter(function (ts) {
+        return (now - ts) < CLIENT_LOG_WINDOW_MS;
+      });
+      if (_clientLogTimestamps.length >= CLIENT_LOG_MAX_PER_MIN) { return; }
+      _clientLogTimestamps.push(now);
+
+      var page = (global.location && global.location.pathname) ? String(global.location.pathname) : '/';
+      var body = {
+        level: (info.level === 'warn' || info.level === 'info') ? info.level : 'error',
+        event: event,
+        message: message,
+        page: page.slice(0, 200)
+      };
+      if (source) { body.source = source; }
+      if (typeof info.line === 'number' && isFinite(info.line)) { body.line = Math.floor(info.line); }
+      if (typeof info.col === 'number' && isFinite(info.col)) { body.col = Math.floor(info.col); }
+      if (info.stack) { body.stack = String(info.stack).slice(0, 2000); }
+      if (info.client_trace_id) { body.client_trace_id = String(info.client_trace_id).slice(0, 64); }
+
+      if (global.console && typeof global.console.error === 'function' && body.level === 'error') {
+        global.console.error('[CareerAPI]', body.event, body.message, body.client_trace_id || '');
+      }
+
+      var headers = { 'Content-Type': 'application/json; charset=utf-8' };
+      var token = getToken();
+      if (token) { headers['Authorization'] = 'Bearer ' + token; }
+      global.fetch(CLIENT_LOG_PATH, {
+        method: 'POST',
+        headers: headers,
+        credentials: 'same-origin',
+        keepalive: true,
+        body: JSON.stringify(body)
+      }).catch(function () { /* 上报失败静默忽略，绝不打断业务流程 */ });
+    } catch (e) { /* 静默兜底 */ }
+  }
+
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('error', function (ev) {
+      if (!ev) { return; }
+      var errObj = ev.error;
+      reportClientError({
+        level: 'error',
+        event: 'js_error',
+        message: ev.message || (errObj && errObj.message) || 'Script error',
+        source: ev.filename || '',
+        line: typeof ev.lineno === 'number' ? ev.lineno : undefined,
+        col: typeof ev.colno === 'number' ? ev.colno : undefined,
+        stack: errObj && errObj.stack ? String(errObj.stack) : ''
+      });
+    });
+    global.addEventListener('unhandledrejection', function (ev) {
+      if (!ev) { return; }
+      var reason = ev.reason;
+      var msg = typeof reason === 'string'
+        ? reason
+        : ((reason && reason.message) ? String(reason.message) : 'Unhandled Promise Rejection');
+      var stack = (reason && reason.stack) ? String(reason.stack) : '';
+      reportClientError({
+        level: 'error',
+        event: 'unhandled_rejection',
+        message: msg,
+        stack: stack
+      });
     });
   }
 
@@ -256,6 +368,7 @@
     put: put,
     escapeHtml: escapeHtml,
     showMessage: showMessage,
-    resolveTimeout: resolveTimeout
+    resolveTimeout: resolveTimeout,
+    reportClientError: reportClientError
   };
 })(window);

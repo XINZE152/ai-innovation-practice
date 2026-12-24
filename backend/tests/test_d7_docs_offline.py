@@ -87,10 +87,11 @@ class DocsOfflineTests(TempDataMixin, unittest.TestCase):
 
         print("D7 favicon:", asyncio.run(scenario()))
 
-    # 3. 文档路由不进 OpenAPI，路径数 24
+    # 3. 文档路由不进 OpenAPI，路径数 26
     def test_03_docs_routes_not_in_schema(self) -> None:
         paths = sorted(self.app.openapi()["paths"])
-        self.assertEqual(len(paths), 25)
+        self.assertEqual(len(paths), 26)
+        self.assertIn("/api/v1/logs/client", paths)
         self.assertNotIn("/docs", paths)
         self.assertNotIn("/favicon.ico", paths)
         self.assertEqual(self.app.openapi_url, "/openapi.json")
@@ -99,10 +100,10 @@ class DocsOfflineTests(TempDataMixin, unittest.TestCase):
             async with self._client() as client:
                 spec = await client.get("/openapi.json")
                 self.assertEqual(spec.status_code, 200)
-                self.assertEqual(len(spec.json()["paths"]), 25)
+                self.assertEqual(len(spec.json()["paths"]), 26)
                 docs = await client.get("/docs")
                 self.assertIn("/openapi.json", docs.text)
-                return {"paths": 24, "openapi": 200}
+                return {"paths": 26, "openapi": 200}
 
         print("D7 openapi paths:", asyncio.run(scenario()))
 
