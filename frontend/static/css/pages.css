@@ -1327,3 +1327,37 @@ body.auth-page {
 .platform-link-card:hover .tag {
   color: var(--color-primary);
 }
+
+/* UI-POLISH-01：技能中心双 Tab 切换条 */
+.skill-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px;
+  margin-bottom: 18px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.skill-tab-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted, #64748b);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.skill-tab-btn:hover {
+  color: var(--text, #0f172a);
+  background: var(--bg-subtle, #f1f5f9);
+}
+.skill-tab-btn.active {
+  background: var(--primary, #2563eb);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}

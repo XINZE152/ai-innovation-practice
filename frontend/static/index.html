@@ -50,10 +50,10 @@
       <div class="quick">
         <a href="/register.html">注册账号</a>
         <a href="/jobs.html">录入企业需求</a>
-        <a href="/skills.html">分析岗位技能</a>
-        <a href="/profile.html">填写技能自评</a>
+        <a href="/skills.html">技能中心</a>
         <a href="/resume.html">生成 AI 简历</a>
         <a href="/interview.html">语音模拟面试</a>
+        <a href="/explore.html">去向探索</a>
       </div>
     </section>
 
@@ -83,23 +83,35 @@
         window.CareerAuth.initNav(false, {
           onUser: function (data) {
             var role = data && data.role;
-            if (role !== 'teacher' && role !== 'alumnus') { return; }
+            if (!role) { return; }
             var quick = document.querySelector('.hero .quick');
             if (!quick) { return; }
             quick.textContent = '';
-            var links = role === 'teacher'
-              ? [
-                  { href: '/me.html', text: '进入教师工作台' },
-                  { href: '/jobs.html', text: '浏览 / 录入企业需求' },
-                  { href: '/skills.html', text: '分析岗位技能' },
-                  { href: '/explore.html', text: '毕业去向地图' }
-                ]
-              : [
-                  { href: '/jobs.html', text: '浏览 / 录入企业需求' },
-                  { href: '/skills.html', text: '分析岗位技能' },
-                  { href: '/explore.html', text: '毕业去向地图' },
-                  { href: '/me.html', text: '我的账号' }
-                ];
+            var links;
+            if (role === 'teacher') {
+              links = [
+                { href: '/me.html', text: '进入教师工作台' },
+                { href: '/jobs.html', text: '浏览 / 录入企业需求' },
+                { href: '/skills.html', text: '技能中心' },
+                { href: '/explore.html', text: '毕业去向地图' }
+              ];
+            } else if (role === 'alumnus') {
+              links = [
+                { href: '/jobs.html', text: '浏览 / 录入企业需求' },
+                { href: '/skills.html', text: '技能中心' },
+                { href: '/explore.html', text: '毕业去向地图' },
+                { href: '/me.html', text: '我的账号' }
+              ];
+            } else {
+              links = [
+                { href: '/explore.html', text: '去向探索' },
+                { href: '/jobs.html', text: '企业需求' },
+                { href: '/skills.html', text: '技能中心' },
+                { href: '/resume.html', text: 'AI 简历' },
+                { href: '/interview.html', text: '模拟面试' },
+                { href: '/me.html', text: '个人中心' }
+              ];
+            }
             links.forEach(function (item) {
               var a = document.createElement('a');
               a.href = item.href;

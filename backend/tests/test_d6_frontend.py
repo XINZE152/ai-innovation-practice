@@ -132,14 +132,35 @@ class D6FrontendTests(unittest.TestCase):
 
         asyncio.run(scenario())
 
-    # 5. FEAT-PRF-01：技能快测置信度校验 + 教师一页纸能力缺口简报
+    # 5. FEAT-PRF-01 & UI-POLISH-01：技能自评/快测合并至技能中心 + 登录/注册页隐藏返回首页 + 教师简报
     def test_05_feat_prf_01_quiz_and_teacher_brief(self) -> None:
         async def scenario():
             async with self._client() as client:
+                skills = await client.get("/skills.html")
+                self.assertEqual(skills.status_code, 200)
+                for marker in (
+                    'id="skill-tabs"',
+                    'id="tab-btn-analyze"',
+                    'id="tab-btn-self"',
+                    'id="profile-form"',
+                    'id="quiz-card"',
+                    'id="quiz-skill"',
+                    'id="quiz-submit-btn"',
+                    'id="quiz-apply-btn"',
+                ):
+                    self.assertIn(marker, skills.text)
+
                 profile = await client.get("/profile.html")
                 self.assertEqual(profile.status_code, 200)
-                for marker in ('id="quiz-card"', 'id="quiz-skill"', 'id="quiz-submit-btn"', 'id="quiz-apply-btn"'):
-                    self.assertIn(marker, profile.text)
+                self.assertIn("/skills.html?tab=self", profile.text)
+
+                login = await client.get("/login.html")
+                self.assertEqual(login.status_code, 200)
+                self.assertNotIn("返回首页", login.text)
+
+                register = await client.get("/register.html")
+                self.assertEqual(register.status_code, 200)
+                self.assertNotIn("返回首页", register.text)
 
                 me = await client.get("/me.html")
                 self.assertEqual(me.status_code, 200)

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>岗位技能分析 - 职业发展助手</title>
+  <title>技能中心 - 职业发展助手</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
@@ -32,60 +32,132 @@
     </header>
 
   <main class="container">
-    <h1 class="page-title">岗位技能分析</h1>
-    <p class="page-sub">粘贴岗位描述（JD），查看需要掌握的技能。</p>
-    <div class="grid">
-      <section class="card">
-        <h2>JD 分析</h2>
-        <form id="skill-form" autocomplete="off">
-          <label for="jd_text">岗位描述（不少于 30 字）</label>
-          <textarea id="jd_text" name="jd_text" maxlength="20000" required></textarea>
-          <label for="job_id">关联岗位（可选）</label>
-          <input id="job_id" name="job_id" type="text" maxlength="32" placeholder="可留空">
-          <button class="primary" type="submit" id="submit-btn">分析</button>
-          <div class="msg" id="msg"></div>
-        </form>
-        <p class="muted">当前使用离线关键词分析；结果仅供参考，请人工核对。</p>
-      </section>
+    <h1 class="page-title">技能中心</h1>
+    <p class="page-sub" id="skills-page-sub">一站式完成岗位 JD 技能分析、技能差距诊断、个人技能自评与 3 分钟技能快测。</p>
 
-      <section class="card">
-        <h2>分析结果</h2>
-        <div class="msg" id="result-msg"></div>
-        <ul class="list" id="skill-list">
-          <li class="empty-state">
-            <p class="muted">还没有分析结果。粘贴一段 JD 即可看到需掌握的技能。</p>
-            <a class="empty-action" href="#skill-form">去粘贴 JD 分析</a>
-          </li>
-        </ul>
-        <div class="row" style="margin-top:10px">
-          <button class="ghost" type="button" id="write-profile-btn">一键写入我的技能自评</button>
-        </div>
-        <div class="msg" id="write-profile-msg"></div>
-        <p class="muted">仅带入匹配度较高的技能，并合并到现有自评，不会清空已有条目。</p>
-      </section>
-
-      <section class="card span-2" id="gap-card">
-        <div class="status-head">
-          <h2>技能差距与 4 周学习路线图</h2>
-          <span class="status-badge">规则生成 / 需人工核对</span>
-        </div>
-        <p class="muted">将本次分析结果与你的技能自评对比，找出已掌握与待补足的技能；不产生评分。</p>
-        <div class="msg" id="gap-msg"></div>
-        <div class="gap-columns">
-          <div>
-            <h3>你已掌握的（交集）</h3>
-            <ul class="list" id="gap-matched"></ul>
-          </div>
-          <div>
-            <h3>你需要补足的（差集）</h3>
-            <ul class="list" id="gap-missing"></ul>
-          </div>
-        </div>
-        <h3>4 周学习路线图（规则生成的模拟计划）</h3>
-        <ul class="list" id="gap-roadmap"></ul>
-        <p class="status-foot">规则生成 / 需人工核对：以下学习路线为参考模板，请结合个人基础灵活调整。</p>
-      </section>
+    <div class="skill-tabs" id="skill-tabs" role="tablist" aria-label="技能中心模块切换" hidden>
+      <button class="skill-tab-btn active" type="button" role="tab" id="tab-btn-analyze" data-tab="analyze" aria-selected="true" aria-controls="tab-panel-analyze">岗位 JD 分析与差距</button>
+      <button class="skill-tab-btn" type="button" role="tab" id="tab-btn-self" data-tab="self" aria-selected="false" aria-controls="tab-panel-self">我的技能自评与快测</button>
     </div>
+
+    <!-- Tab 1：岗位 JD 分析与差距（默认展示；全角色可用，学生额外可见一键写入自评与差距对比） -->
+    <section id="tab-panel-analyze" role="tabpanel" aria-labelledby="tab-btn-analyze">
+      <div class="grid">
+        <section class="card">
+          <h2>JD 分析</h2>
+          <form id="skill-form" autocomplete="off">
+            <label for="jd_text">岗位描述（不少于 30 字）</label>
+            <textarea id="jd_text" name="jd_text" maxlength="20000" required></textarea>
+            <label for="job_id">关联岗位（可选）</label>
+            <input id="job_id" name="job_id" type="text" maxlength="32" placeholder="可留空">
+            <button class="primary" type="submit" id="submit-btn">分析</button>
+            <div class="msg" id="msg"></div>
+          </form>
+          <p class="muted">当前使用离线关键词分析；结果仅供参考，请人工核对。</p>
+        </section>
+
+        <section class="card">
+          <h2>分析结果</h2>
+          <div class="msg" id="result-msg"></div>
+          <ul class="list" id="skill-list">
+            <li class="empty-state">
+              <p class="muted">还没有分析结果。粘贴一段 JD 即可看到需掌握的技能。</p>
+              <a class="empty-action" href="#skill-form">去粘贴 JD 分析</a>
+            </li>
+          </ul>
+          <div id="write-profile-wrap">
+            <div class="row" style="margin-top:10px">
+              <button class="ghost" type="button" id="write-profile-btn">一键写入我的技能自评</button>
+            </div>
+            <div class="msg" id="write-profile-msg"></div>
+            <p class="muted">仅带入匹配度较高的技能，并合并到现有自评，不会清空已有条目。</p>
+          </div>
+        </section>
+
+        <section class="card span-2" id="gap-card">
+          <div class="status-head">
+            <h2>技能差距与 4 周学习路线图</h2>
+            <span class="status-badge">规则生成 / 需人工核对</span>
+          </div>
+          <p class="muted">将本次分析结果与你的技能自评对比，找出已掌握与待补足的技能；不产生评分。</p>
+          <div class="msg" id="gap-msg"></div>
+          <div class="gap-columns">
+            <div>
+              <h3>你已掌握的（交集）</h3>
+              <ul class="list" id="gap-matched"></ul>
+            </div>
+            <div>
+              <h3>你需要补足的（差集）</h3>
+              <ul class="list" id="gap-missing"></ul>
+            </div>
+          </div>
+          <h3>4 周学习路线图（规则生成的模拟计划）</h3>
+          <ul class="list" id="gap-roadmap"></ul>
+          <p class="status-foot">规则生成 / 需人工核对：以下学习路线为参考模板，请结合个人基础灵活调整。</p>
+        </section>
+      </div>
+    </section>
+
+    <!-- Tab 2：我的技能自评与快测（仅学生角色可见，与原 profile.html 功能完全一致） -->
+    <section id="tab-panel-self" role="tabpanel" aria-labelledby="tab-btn-self" hidden>
+      <div class="grid">
+        <section class="card">
+          <h2>保存自评（整表覆盖）</h2>
+          <form id="profile-form" autocomplete="off">
+            <label for="skill_name">技能标签</label>
+            <input id="skill_name" type="text" maxlength="64" placeholder="例如 Python">
+            <label for="level">熟练度（0–4）</label>
+            <select id="level">
+              <option value="0">0 了解</option><option value="1">1 入门</option>
+              <option value="2" selected>2 熟悉</option><option value="3">3 熟练</option>
+              <option value="4">4 精通</option>
+            </select>
+            <button class="ghost" type="button" id="add-btn" style="margin-top:10px">加入列表</button>
+            <ul class="list" id="draft-list"></ul>
+            <label for="available_period">可实习时间段（可选，供人岗推荐时间匹配）</label>
+            <input id="available_period" type="text" maxlength="100" placeholder="例如 2027-03-01 至 2027-06-30">
+            <label>
+              <input id="export_authorized" type="checkbox" style="width:auto">
+              允许向企业导出本人简历（默认关闭）
+            </label>
+            <p class="muted">导出授权默认关闭；老师预览定制简历与批量下载时均逐份校验，未授权不展示、不打包。</p>
+            <button class="primary" type="submit" id="profile-submit-btn">保存自评</button>
+            <div class="msg" id="profile-msg"></div>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>当前自评</h2>
+          <button class="ghost" type="button" id="refresh-btn">刷新</button>
+          <div class="msg" id="list-msg"></div>
+          <ul class="list" id="profile-skill-list"></ul>
+        </section>
+      </div>
+
+      <section class="card" id="quiz-card" style="margin-top:16px">
+        <div class="status-head">
+          <h2>3 分钟技能快测（置信度校验）</h2>
+          <span class="status-badge">轻量自测 / 辅助自评</span>
+        </div>
+        <p class="muted">选一项技能回答 3 道客观题，自动给出建议等级，点击即可回填至上方自评草稿。</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <select id="quiz-skill" aria-label="选择快测技能">
+            <option value="Python">Python</option>
+            <option value="FastAPI">FastAPI</option>
+            <option value="SQL">SQL</option>
+            <option value="Git">Git</option>
+            <option value="Linux">Linux</option>
+          </select>
+          <button class="ghost" type="button" id="quiz-load-btn">载入题目</button>
+        </div>
+        <div id="quiz-questions"></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="primary" type="button" id="quiz-submit-btn">提交快测并评定置信度</button>
+          <button class="ghost" type="button" id="quiz-apply-btn" disabled>回填到自评草稿</button>
+        </div>
+        <div class="msg" id="quiz-msg"></div>
+      </section>
+    </section>
   </main>
   </div>
 
@@ -101,6 +173,9 @@
       var SAMPLE_JD_KEY = 'career_sample_jd';
       var PROFILE_SKILL_LIMIT = 50;  // 与 backend profile_service.MAX_SKILLS_PER_USER 对齐
       var lastSkills = [];           // 最近一次分析的完整标签（含 confidence）
+      var isStudent = false;
+      var profileLoaded = false;
+      var draft = [];
 
       function cacheSkills(names) {
         try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(names)); }
@@ -126,8 +201,38 @@
         ul.appendChild(li);
       }
 
-      /** 纯前端集合运算：JD 分析结果 ∩ 自评 = 交集；差集 = 需补足。 */
+      /* ---------- Tab 切换（仅学生端启用） ---------- */
+      function switchTab(tab, updateUrl) {
+        var target = (tab === 'self' && isStudent) ? 'self' : 'analyze';
+        var panelAnalyze = document.getElementById('tab-panel-analyze');
+        var panelSelf = document.getElementById('tab-panel-self');
+        var btnAnalyze = document.getElementById('tab-btn-analyze');
+        var btnSelf = document.getElementById('tab-btn-self');
+        if (target === 'self') {
+          panelAnalyze.setAttribute('hidden', '');
+          panelSelf.removeAttribute('hidden');
+          btnAnalyze.classList.remove('active');
+          btnAnalyze.setAttribute('aria-selected', 'false');
+          btnSelf.classList.add('active');
+          btnSelf.setAttribute('aria-selected', 'true');
+          if (!profileLoaded) { loadProfile(); }
+        } else {
+          panelSelf.setAttribute('hidden', '');
+          panelAnalyze.removeAttribute('hidden');
+          btnSelf.classList.remove('active');
+          btnSelf.setAttribute('aria-selected', 'false');
+          btnAnalyze.classList.add('active');
+          btnAnalyze.setAttribute('aria-selected', 'true');
+        }
+        if (updateUrl && window.history && typeof window.history.replaceState === 'function') {
+          var nextUrl = target === 'self' ? '/skills.html?tab=self' : '/skills.html';
+          window.history.replaceState(null, '', nextUrl);
+        }
+      }
+
+      /* ---------- Tab 1：JD 分析与差距 ---------- */
       function renderGap(analyzed) {
+        if (!isStudent) { return; }
         var matched = document.getElementById('gap-matched');
         var missing = document.getElementById('gap-missing');
         var roadmap = document.getElementById('gap-roadmap');
@@ -151,7 +256,7 @@
             if (owned.indexOf(String(name).toLowerCase()) !== -1) { hit.push(name); }
             else { gap.push(name); }
           });
-          if (!hit.length) { addLine(matched, '暂无交集，建议先填写技能自评。'); }
+          if (!hit.length) { addLine(matched, '暂无交集，建议切换到「我的技能自评与快测」填写自评。'); }
           else { hit.forEach(function (n) { addPill(matched, n, 'ok'); }); }
           if (!gap.length) { addLine(missing, '已覆盖本次分析的全部技能。'); }
           else { gap.forEach(function (n) { addPill(missing, n, 'warn'); }); }
@@ -166,9 +271,6 @@
         });
       }
 
-      /** PRELAUNCH-01：高置信技能一键写入自评。
-       *  PUT /api/v1/profile/skills 是「覆盖式整表替换」，所以必须先 GET 再合并，
-       *  并原样带回 export_authorized / available_period，否则会清空已有自评。 */
       function writeToProfile() {
         var btn = document.getElementById('write-profile-btn');
         var msg = document.getElementById('write-profile-msg');
@@ -245,15 +347,222 @@
               return;
             }
             API.showMessage(msg, '已写入 ' + added.length + ' 项技能自评，原有条目已保留。', false);
+            loadProfile();
             renderGap(lastSkills.map(function (s) { return String(s.name || ''); })
               .filter(function (n) { return !!n; }));
           });
         });
       }
 
+      /* ---------- Tab 2：我的技能自评与快测 ---------- */
+      function renderDraft() {
+        var ul = document.getElementById('draft-list');
+        ul.textContent = '';
+        draft.forEach(function (item, index) {
+          var li = document.createElement('li');
+          var span = document.createElement('span');
+          span.className = 'tag';
+          span.textContent = item.skill_name + ' (Lv.' + item.level + ')';
+          li.appendChild(span);
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'link-btn';
+          rm.textContent = '移除';
+          rm.addEventListener('click', function () {
+            draft.splice(index, 1);
+            renderDraft();
+          });
+          li.appendChild(rm);
+          ul.appendChild(li);
+        });
+      }
+
+      function loadProfile() {
+        if (!isStudent) { return; }
+        profileLoaded = true;
+        API.get('/api/v1/profile/skills').then(function (res) {
+          var ul = document.getElementById('profile-skill-list');
+          ul.textContent = '';
+          if (!res.ok) {
+            API.showMessage(document.getElementById('list-msg'),
+              '加载失败：' + (res.message || res.code), true);
+            return;
+          }
+          var skills = res.data.skills || [];
+          API.showMessage(document.getElementById('list-msg'),
+            '共 ' + (res.data.total || 0) + ' 条；导出授权：' +
+            (res.data.export_authorized ? '已开启' : '未开启') +
+            (res.data.available_period ? '；可实习时间：' + String(res.data.available_period) : ''), false);
+          document.getElementById('export_authorized').checked = !!res.data.export_authorized;
+          document.getElementById('available_period').value = String(res.data.available_period || '');
+          draft = skills.map(function (item) {
+            var row = {
+              skill_name: String(item.skill_name || ''),
+              level: Number(item.level || 0),
+              source: 'self_assessment'
+            };
+            if (item.note) { row.note = String(item.note); }
+            return row;
+          });
+          renderDraft();
+          if (!skills.length) {
+            var li = document.createElement('li');
+            li.className = 'empty-state';
+            var hint = document.createElement('p');
+            hint.className = 'muted';
+            hint.textContent = '暂无自评记录。添加一个技能标签就能开始。';
+            li.appendChild(hint);
+            var go = document.createElement('a');
+            go.className = 'empty-action';
+            go.href = '#skill_name';
+            go.textContent = '去添加第一个技能';
+            li.appendChild(go);
+            ul.appendChild(li);
+            return;
+          }
+          skills.forEach(function (item) {
+            var li = document.createElement('li');
+            var span = document.createElement('span');
+            span.className = 'tag';
+            span.textContent = String(item.skill_name || '');
+            li.appendChild(span);
+            var lv = document.createElement('span');
+            lv.className = 'muted';
+            var levelNames = ['了解', '入门', '熟悉', '熟练', '精通'];
+            var levelIdx = Number(item.level);
+            var levelTag = levelNames[levelIdx] ? '（' + levelNames[levelIdx] + '）' : '';
+            lv.textContent = ' Lv.' + String(item.level) + levelTag;
+            li.appendChild(lv);
+            ul.appendChild(li);
+          });
+        });
+      }
+
+      var QUIZ_BANK = {
+        Python: [
+          { q: '以下哪种数据结构是不可变的？', opts: ['list', 'dict', 'tuple', 'set'], ans: 2 },
+          { q: '使用 with open(...) 读写文件的主要好处是？', opts: ['更快排序', '自动关闭文件句柄', '跳过异常处理', '自动转成 JSON'], ans: 1 },
+          { q: '列表推导式 [x*x for x in range(3)] 的结果是？', opts: ['[1, 4, 9]', '[0, 1, 4]', '[0, 1, 2]', '(0, 1, 4)'], ans: 1 }
+        ],
+        FastAPI: [
+          { q: 'FastAPI 默认使用哪个库做请求参数校验？', opts: ['Pydantic', 'NumPy', 'Jinja2', 'Pillow'], ans: 0 },
+          { q: '路由函数中用于声明统一权限校验的机制是？', opts: ['global', 'Depends', 'lambda', 'yield'], ans: 1 },
+          { q: '创建资源的 REST 接口通常返回哪个 HTTP 状态码？', opts: ['200', '201', '302', '404'], ans: 1 }
+        ],
+        SQL: [
+          { q: '对分组结果进行条件过滤应使用哪个关键字？', opts: ['WHERE', 'GROUP BY', 'HAVING', 'ORDER BY'], ans: 2 },
+          { q: '防止 SQL 注入最推荐的做法是？', opts: ['前端禁用空格', '参数化查询', '转小写', '加 LIMIT'], ans: 1 },
+          { q: '保留左表全部记录的关联方式是？', opts: ['INNER JOIN', 'LEFT JOIN', 'CROSS JOIN', 'UNION'], ans: 1 }
+        ],
+        Git: [
+          { q: '将工作区改动暂存到暂存区的命令是？', opts: ['git commit', 'git add', 'git push', 'git init'], ans: 1 },
+          { q: '查看当前分支状态及未暂存文件应使用？', opts: ['git status', 'git remote', 'git tag', 'git clone'], ans: 0 },
+          { q: '通常应写入 .gitignore 的文件是？', opts: ['README.md', '核心源码', '.env 密钥文件', '单元测试'], ans: 2 }
+        ],
+        Linux: [
+          { q: '查看当前所在目录绝对路径的命令是？', opts: ['ls', 'pwd', 'cd', 'cat'], ans: 1 },
+          { q: '将文件权限设为仅所有者可读写（600）的命令是？', opts: ['chmod 600 file', 'chown 600 file', 'mkdir 600 file', 'cp 600 file'], ans: 0 },
+          { q: '实时查看日志文件尾部新增内容的命令是？', opts: ['head -n 10', 'tail -f', 'rm -rf', 'du -sh'], ans: 1 }
+        ]
+      };
+      var lastQuizResult = null;
+
+      function renderQuiz() {
+        var skill = document.getElementById('quiz-skill').value;
+        var box = document.getElementById('quiz-questions');
+        box.textContent = '';
+        lastQuizResult = null;
+        document.getElementById('quiz-apply-btn').disabled = true;
+        API.showMessage(document.getElementById('quiz-msg'), '', false);
+        var qs = QUIZ_BANK[skill] || [];
+        qs.forEach(function (item, idx) {
+          var wrap = document.createElement('div');
+          wrap.style.cssText = 'border-left:3px solid #2563eb;padding:8px 10px;margin:8px 0;background:#f8fafc;border-radius:4px';
+          var title = document.createElement('p');
+          title.style.cssText = 'margin:0 0 6px;font-weight:600';
+          title.textContent = String(idx + 1) + '. ' + item.q;
+          wrap.appendChild(title);
+          item.opts.forEach(function (opt, oIdx) {
+            var label = document.createElement('label');
+            label.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin-right:14px;font-weight:400';
+            var radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'quiz_q_' + String(idx);
+            radio.value = String(oIdx);
+            radio.style.width = 'auto';
+            label.appendChild(radio);
+            label.appendChild(document.createTextNode(opt));
+            wrap.appendChild(label);
+          });
+          box.appendChild(wrap);
+        });
+      }
+
+      function submitQuiz() {
+        var skill = document.getElementById('quiz-skill').value;
+        var qs = QUIZ_BANK[skill] || [];
+        var msg = document.getElementById('quiz-msg');
+        var correct = 0;
+        for (var i = 0; i < qs.length; i += 1) {
+          var checked = document.querySelector('input[name="quiz_q_' + String(i) + '"]:checked');
+          if (!checked) {
+            API.showMessage(msg, '请先完成全部 ' + String(qs.length) + ' 道题再提交。', true);
+            return;
+          }
+          if (parseInt(checked.value, 10) === qs[i].ans) { correct += 1; }
+        }
+        var level = correct === 3 ? 3 : (correct === 2 ? 2 : (correct === 1 ? 1 : 0));
+        var conf = correct === 3 ? '高置信' : (correct === 2 ? '中置信' : '建议复核');
+        var note = '快测校验 ' + String(correct) + '/' + String(qs.length) + '（' + conf + '）';
+        lastQuizResult = { skill_name: skill, level: level, source: 'self_assessment', note: note };
+        document.getElementById('quiz-apply-btn').disabled = false;
+        API.showMessage(msg, skill + ' 快测结果：答对 ' + String(correct) + '/' + String(qs.length)
+          + '，建议等级 Lv.' + String(level) + '（' + conf + '）。点击「回填到自评草稿」后记得点击「保存自评」。', false);
+      }
+
+      function applyQuizToDraft() {
+        if (!lastQuizResult) { return; }
+        var idx = -1;
+        for (var i = 0; i < draft.length; i += 1) {
+          if (draft[i].skill_name.toLowerCase() === lastQuizResult.skill_name.toLowerCase()) {
+            idx = i; break;
+          }
+        }
+        if (idx >= 0) { draft[idx] = Object.assign({}, lastQuizResult); }
+        else { draft.push(Object.assign({}, lastQuizResult)); }
+        renderDraft();
+        API.showMessage(document.getElementById('profile-msg'),
+          '已从快测回填：' + lastQuizResult.skill_name + ' (Lv.' + String(lastQuizResult.level) + ')，' + lastQuizResult.note, false);
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
-        Auth.initNav(true);
-        // 示例岗位库带过来的 JD：填入表单后立即清除，避免下次打开残留
+        var params = new URLSearchParams(window.location.search || '');
+        var initTab = params.get('tab') === 'self' ? 'self' : 'analyze';
+
+        Auth.initNav(true, {
+          onUser: function (user) {
+            isStudent = !!(user && user.role === 'student');
+            var tabsEl = document.getElementById('skill-tabs');
+            var writeWrap = document.getElementById('write-profile-wrap');
+            var gapCard = document.getElementById('gap-card');
+            var sub = document.getElementById('skills-page-sub');
+            if (isStudent) {
+              tabsEl.removeAttribute('hidden');
+              writeWrap.removeAttribute('hidden');
+              gapCard.removeAttribute('hidden');
+              switchTab(initTab, false);
+              var cached = readCachedSkills();
+              if (cached.length) { renderGap(cached); }
+            } else {
+              tabsEl.setAttribute('hidden', '');
+              writeWrap.setAttribute('hidden', '');
+              gapCard.setAttribute('hidden', '');
+              if (sub) { sub.textContent = '粘贴岗位描述（JD），快速提取该岗位要求掌握的核心技能。'; }
+              switchTab('analyze', false);
+            }
+          }
+        });
+
         try {
           var sample = sessionStorage.getItem(SAMPLE_JD_KEY);
           if (sample) {
@@ -262,9 +571,21 @@
           }
         } catch (e) { /* 会话存储不可用，忽略 */ }
         window.CareerUI.attachCounter(document.getElementById('jd_text'), 30, 20000);
-        var cached = readCachedSkills();
-        if (cached.length) { renderGap(cached); }
+
+        document.getElementById('tab-btn-analyze').addEventListener('click', function () {
+          switchTab('analyze', true);
+        });
+        document.getElementById('tab-btn-self').addEventListener('click', function () {
+          switchTab('self', true);
+        });
+
+        renderQuiz();
+        document.getElementById('quiz-load-btn').addEventListener('click', renderQuiz);
+        document.getElementById('quiz-skill').addEventListener('change', renderQuiz);
+        document.getElementById('quiz-submit-btn').addEventListener('click', submitQuiz);
+        document.getElementById('quiz-apply-btn').addEventListener('click', applyQuizToDraft);
       });
+
       document.getElementById('write-profile-btn').addEventListener('click', writeToProfile);
       document.getElementById('skill-form').addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -302,6 +623,46 @@
             .filter(function (name) { return !!name; });
           cacheSkills(names);
           renderGap(names);
+        });
+      });
+
+      document.getElementById('refresh-btn').addEventListener('click', loadProfile);
+      document.getElementById('add-btn').addEventListener('click', function () {
+        var nameEl = document.getElementById('skill_name');
+        var name = nameEl.value.trim();
+        var level = parseInt(document.getElementById('level').value, 10);
+        var msg = document.getElementById('profile-msg');
+        if (!name) { API.showMessage(msg, '请输入技能标签', true); return; }
+        if (draft.some(function (x) { return x.skill_name.toLowerCase() === name.toLowerCase(); })) {
+          API.showMessage(msg, '该技能已在列表中', true); return;
+        }
+        draft.push({ skill_name: name, level: level, source: 'self_assessment' });
+        nameEl.value = '';
+        API.showMessage(msg, '已加入：' + name, false);
+        renderDraft();
+      });
+      document.getElementById('profile-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var msg = document.getElementById('profile-msg');
+        var btn = document.getElementById('profile-submit-btn');
+        var periodVal = document.getElementById('available_period').value.trim();
+        var payload = {
+          skills: draft.slice(),
+          export_authorized: document.getElementById('export_authorized').checked,
+          available_period: periodVal || null
+        };
+        window.CareerUI.setLoading(btn, true);
+        API.showMessage(msg, '保存中…', false);
+        API.put('/api/v1/profile/skills', payload).then(function (res) {
+          window.CareerUI.setLoading(btn, false);
+          if (res.ok) {
+            API.showMessage(msg, '保存成功。', false);
+            loadProfile();
+            var cached = readCachedSkills();
+            if (cached.length) { renderGap(cached); }
+          } else {
+            API.showMessage(msg, '保存失败：' + (res.message || res.code), true);
+          }
         });
       });
     })();

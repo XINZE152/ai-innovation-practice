@@ -21,21 +21,20 @@
     { href: '/', label: '首页', icon: 'home' },
     { href: '/explore.html', label: '去向探索', icon: 'compass' },
     { href: '/jobs.html', label: '企业需求', icon: 'briefcase' },
-    { href: '/skills.html', label: '技能分析', icon: 'bar-chart' },
-    { href: '/profile.html', label: '技能自评', icon: 'check-square' },
+    { href: '/skills.html', label: '技能中心', icon: 'bar-chart' },
     { href: '/resume.html', label: 'AI 简历', icon: 'file-text' },
     { href: '/interview.html', label: '模拟面试', icon: 'mic' }
   ];
   var TEACHER_ITEMS = [
     { href: '/', label: '首页', icon: 'home' },
     { href: '/jobs.html', label: '企业需求', icon: 'briefcase' },
-    { href: '/skills.html', label: '技能分析', icon: 'bar-chart' },
+    { href: '/skills.html', label: '技能中心', icon: 'bar-chart' },
     { href: '/explore.html', label: '去向探索', icon: 'compass' }
   ];
   var ALUMNUS_ITEMS = [
     { href: '/', label: '首页', icon: 'home' },
     { href: '/jobs.html', label: '企业需求', icon: 'briefcase' },
-    { href: '/skills.html', label: '技能分析', icon: 'bar-chart' },
+    { href: '/skills.html', label: '技能中心', icon: 'bar-chart' },
     { href: '/explore.html', label: '去向探索', icon: 'compass' }
   ];
 
