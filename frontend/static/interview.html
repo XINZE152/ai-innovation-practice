@@ -230,21 +230,48 @@
         qBox.textContent = '';
         aBox.textContent = '';
         if (!interview) { return; }
-        (interview.questions || []).forEach(function (q) {
+
+        var answers = {};
+        (interview.answers || []).forEach(function (item) {
+          answers[item.question_id] = item.answer_text;
+        });
+
+        var allQuestions = interview.questions || [];
+        var isCompleted = interview.state === 'completed';
+        var questionsToShow = [];
+        if (isCompleted) {
+          questionsToShow = allQuestions;
+        } else {
+          // 面试进行中：仅逐条展示当前这一道未答问题，已答过的不再显示在问题列表里
+          var currentQ = null;
+          for (var i = 0; i < allQuestions.length; i += 1) {
+            if (!answers[allQuestions[i].question_id]) {
+              currentQ = allQuestions[i];
+              break;
+            }
+          }
+          if (currentQ) {
+            questionsToShow = [currentQ];
+          }
+        }
+
+        questionsToShow.forEach(function (q, idx) {
           var li = document.createElement('li');
           var tag = document.createElement('span');
           tag.className = 'tag';
-          tag.textContent = q.round === 2 ? '二面' : '一面';
+          var label = q.round === 2 ? '二面' : '一面';
+          if (!isCompleted) {
+            var answeredCount = Object.keys(answers).length;
+            label = '第 ' + String(answeredCount + 1) + ' 题 · ' + label;
+          }
+          tag.textContent = label;
           li.appendChild(tag);
           var text = document.createElement('span');
           text.textContent = q.text;
           li.appendChild(text);
           qBox.appendChild(li);
         });
-        var answers = {};
-        (interview.answers || []).forEach(function (item) {
-          answers[item.question_id] = item.answer_text;
-        });
+
         Object.keys(answers).forEach(function (qid) {
           var li = document.createElement('li');
           li.textContent = answers[qid];
@@ -253,7 +280,7 @@
         if (!qBox.childNodes.length) {
           var emptyQ = document.createElement('li');
           emptyQ.className = 'muted';
-          emptyQ.textContent = '暂无问题。';
+          emptyQ.textContent = isCompleted ? '面试已完成。' : '暂无待答问题。';
           qBox.appendChild(emptyQ);
         }
         if (!aBox.childNodes.length) {

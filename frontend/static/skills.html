@@ -49,7 +49,10 @@
             <label for="jd_text">岗位描述（不少于 30 字）</label>
             <textarea id="jd_text" name="jd_text" maxlength="20000" required></textarea>
             <label for="job_id">关联岗位（可选）</label>
-            <input id="job_id" name="job_id" type="text" maxlength="32" placeholder="可留空">
+            <select id="job_id" name="job_id">
+              <option value="">不关联岗位（留空）</option>
+            </select>
+            <p class="muted" style="margin-top:4px;font-size:12px">从已录入的企业岗位中选择关联，切换后将自动带入该岗位 JD。</p>
             <button class="primary" type="submit" id="submit-btn">分析</button>
             <div class="msg" id="msg"></div>
           </form>
@@ -140,6 +143,14 @@
           <span class="status-badge">轻量自测 / 辅助自评</span>
         </div>
         <p class="muted">选一项技能回答 3 道客观题，自动给出建议等级，点击即可回填至上方自评草稿。</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+          <span class="muted" style="font-size:13px;font-weight:600">外部刷题与技能自测平台：</span>
+          <a class="ghost" href="https://leetcode.cn/" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;font-size:12px;text-decoration:none">力扣 LeetCode ↗</a>
+          <a class="ghost" href="https://www.nowcoder.com/exam/intelligent" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;font-size:12px;text-decoration:none">牛客专项刷题 ↗</a>
+          <a class="ghost" href="https://www.runoob.com/quiz/quiz-tutorial.html" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;font-size:12px;text-decoration:none">菜鸟教程测验 ↗</a>
+          <a class="ghost" href="https://www.kaggle.com/learn" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;font-size:12px;text-decoration:none">Kaggle Learn ↗</a>
+          <a class="ghost" href="https://www.w3schools.com/quiztest/" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;font-size:12px;text-decoration:none">W3Schools 自测 ↗</a>
+        </div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
           <select id="quiz-skill" aria-label="选择快测技能">
             <option value="Python">Python</option>
@@ -148,7 +159,7 @@
             <option value="Git">Git</option>
             <option value="Linux">Linux</option>
           </select>
-          <button class="ghost" type="button" id="quiz-load-btn">载入题目</button>
+          <button class="ghost" type="button" id="quiz-load-btn">重置题目</button>
         </div>
         <div id="quiz-questions"></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
@@ -279,7 +290,7 @@
           return;
         }
         var picked = lastSkills.filter(function (item) {
-          return Number(item && item.confidence) >= 0.8
+          return Number(item && item.confidence) >= 0.65
             && !!String((item && item.name) || '').trim();
         }).map(function (item) {
           return {
@@ -535,6 +546,30 @@
           '已从快测回填：' + lastQuizResult.skill_name + ' (Lv.' + String(lastQuizResult.level) + ')，' + lastQuizResult.note, false);
       }
 
+      var jobJdMap = {};
+      function loadJobOptions() {
+        var sel = document.getElementById('job_id');
+        if (!sel) { return; }
+        API.get('/api/v1/jobs').then(function (res) {
+          if (!res.ok) { return; }
+          var items = (res.data && res.data.items) || [];
+          sel.textContent = '';
+          var emptyOpt = document.createElement('option');
+          emptyOpt.value = '';
+          emptyOpt.textContent = '不关联岗位（留空）';
+          sel.appendChild(emptyOpt);
+          jobJdMap = {};
+          items.forEach(function (job) {
+            if (!job || !job.job_id) { return; }
+            var opt = document.createElement('option');
+            opt.value = String(job.job_id);
+            opt.textContent = String(job.company_name || '') + ' · ' + String(job.position_name || '');
+            sel.appendChild(opt);
+            jobJdMap[String(job.job_id)] = String(job.jd_text || '');
+          });
+        });
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
         var params = new URLSearchParams(window.location.search || '');
         var initTab = params.get('tab') === 'self' ? 'self' : 'analyze';
@@ -546,6 +581,7 @@
             var writeWrap = document.getElementById('write-profile-wrap');
             var gapCard = document.getElementById('gap-card');
             var sub = document.getElementById('skills-page-sub');
+            loadJobOptions();
             if (isStudent) {
               tabsEl.removeAttribute('hidden');
               writeWrap.removeAttribute('hidden');
@@ -577,6 +613,14 @@
         });
         document.getElementById('tab-btn-self').addEventListener('click', function () {
           switchTab('self', true);
+        });
+        document.getElementById('job_id').addEventListener('change', function (ev) {
+          var jid = String(ev.target.value || '');
+          var jdEl = document.getElementById('jd_text');
+          if (jid && jobJdMap[jid] && jdEl) {
+            jdEl.value = jobJdMap[jid];
+            jdEl.dispatchEvent(new Event('input'));
+          }
         });
 
         renderQuiz();

@@ -280,26 +280,33 @@ class E2EPlaywrightTest(unittest.TestCase):
         self.assertIn(E2E_DISPLAY_NAME, page.inner_text("#sidebar-foot"))
         shot_login = self._shot(SHOT_LOGIN)
 
-        # 5) 生成简历：标题 + 简介 + 2 个技能 + 1 段项目经历 + 教育经历
+        # 5) 生成简历：标题 + 简介 + 2 个技能 + 1 段项目经历 + 教育经历（QA-FIX-02 单模块聚焦模式）
         page.goto(f"{self.base_url}/resume.html")
         page.wait_for_selector("#nav-user .nav-name", timeout=20_000)
         page.fill("#title", "张新洋 - AI 应用开发实习生")
+        page.click('.rb-mod-card[data-mod-key="intro"] .rb-mod-name')
+        self.assertTrue(page.locator("#rb-intro").is_visible())
+        self.assertFalse(page.locator("#rb-edu").is_visible())
         page.fill("#summary", "人工智能专业应届生，熟悉 FastAPI 后端与大模型应用落地，做过 3 个可演示项目。")
+        page.click('.rb-mod-card[data-mod-key="skill"] .rb-mod-name')
         for skill in ("Python", "FastAPI"):
             page.fill("#skill-input", skill)
             page.click("#add-skill-btn")
+        page.click('.rb-mod-card[data-mod-key="project"] .rb-mod-name')
         page.click("#add-project-btn")
         page.fill("#project-list div input", "AI 赋能职业发展平台")
         page.fill(
             "#project-list div textarea",
             "独立完成后端 19 条接口与接口契约，Playwright 渲染 A4 单页 PDF，105 项单元测试全通过。",
         )
+        page.click('.rb-mod-card[data-mod-key="edu"] .rb-mod-name')
         page.fill("#education", "中国计量大学 人工智能 本科 2023-2027")
         page.click("#save-btn")
         page.wait_for_function(
             "() => document.getElementById('msg').textContent.includes('保存成功')",
             timeout=30_000,
         )
+        page.click('.rb-mod-card[data-mod-key="basic"] .rb-mod-name')
         resume_id = page.input_value("#resume-id")
         self.assertTrue(resume_id.startswith("res_"), f"未拿到 resume_id：{resume_id!r}")
 

@@ -574,6 +574,9 @@
           if (deletedBuiltins.indexOf(key) < 0) { deletedBuiltins.push(key); }
           if (hiddenSections.indexOf(key) < 0) { hiddenSections.push(key); }
         }
+        if (activeMod === key) {
+          activeMod = 'basic';
+        }
         renderModuleSidebar();
         syncPanelsVisibilityAndOrder();
         scheduleLocalPreview();
@@ -606,10 +609,9 @@
       function scrollToPanel(modKey) {
         activeMod = modKey;
         renderModuleSidebar();
-        var meta = getBuiltinMeta(modKey);
-        var targetId = modKey === 'basic' ? 'rb-basic' : (meta ? meta.panelId : 'rb-custom-' + modKey);
-        var el = document.getElementById(targetId);
-        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        syncPanelsVisibilityAndOrder();
+        var editorCol = document.getElementById('rb-editor-panels');
+        if (editorCol) { editorCol.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
       }
 
       function syncPanelsVisibilityAndOrder() {
@@ -617,13 +619,19 @@
         var saveBar = container.querySelector('.rb-save-bar');
         var customWrap = document.getElementById('custom-sections-container');
 
+        var basicPanel = document.getElementById('rb-basic');
+        if (basicPanel) {
+          if (activeMod === 'basic') { basicPanel.removeAttribute('hidden'); }
+          else { basicPanel.setAttribute('hidden', ''); }
+        }
+
         sectionOrder.forEach(function (key) {
           var meta = getBuiltinMeta(key);
           var panel = meta ? document.getElementById(meta.panelId) : document.getElementById('rb-custom-' + key);
           if (!panel) { return; }
           var isDeleted = deletedBuiltins.indexOf(key) >= 0;
           var isHidden = isSectionHidden(key);
-          if (isDeleted) {
+          if (isDeleted || activeMod !== key) {
             panel.setAttribute('hidden', '');
           } else {
             panel.removeAttribute('hidden');
@@ -649,6 +657,7 @@
         // 固定首位：基本信息
         var basicCard = document.createElement('div');
         basicCard.className = 'rb-mod-card' + (activeMod === 'basic' ? ' active' : '');
+        basicCard.setAttribute('data-mod-key', 'basic');
         var basicName = document.createElement('span');
         basicName.className = 'rb-mod-name';
         basicName.textContent = '基本信息';
@@ -664,6 +673,7 @@
           var hidden = isSectionHidden(key);
           var card = document.createElement('div');
           card.className = 'rb-mod-card' + (activeMod === key ? ' active' : '') + (hidden ? ' is-hidden' : '');
+          card.setAttribute('data-mod-key', key);
 
           var nameSpan = document.createElement('span');
           nameSpan.className = 'rb-mod-name';
