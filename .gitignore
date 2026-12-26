@@ -53,3 +53,6 @@ CLAUDE.md
 
 # 本地草稿与个人暂存目录（不提交至 GitHub）
 /local/
+
+# 独立宣传视频工程（Remotion 源码、配音与渲染成品，不入代码仓库）
+/promo-video/
