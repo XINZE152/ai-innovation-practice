@@ -52,6 +52,37 @@
       </section>
     </div>
 
+    <section class="card" id="teacher-user-stats" hidden style="margin-top:16px">
+      <div class="status-head">
+        <h2>教师端 · 已注册用户数统计</h2>
+        <span class="status-badge">仅教师可见 · 实时汇总</span>
+      </div>
+      <p class="muted">基于 <code>usage_events</code> 留痕数据自动去重统计（含演示账号与真实注册用户），点击右侧按钮可随时刷新。</p>
+      <div class="row" style="gap:12px;flex-wrap:wrap;margin:12px 0">
+        <div style="flex:1;min-width:140px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">已注册用户总数</div>
+          <div id="stat-registered-users" style="font-size:26px;font-weight:700;color:#2563eb;margin-top:4px">-</div>
+        </div>
+        <div style="flex:1;min-width:140px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">已创建简历人数</div>
+          <div id="stat-resume-users" style="font-size:26px;font-weight:700;color:#0891b2;margin-top:4px">-</div>
+        </div>
+        <div style="flex:1;min-width:140px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">已完成模拟面试人数</div>
+          <div id="stat-interview-users" style="font-size:26px;font-weight:700;color:#059669;margin-top:4px">-</div>
+        </div>
+        <div style="flex:1;min-width:140px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">三事件完整闭环人数</div>
+          <div id="stat-q5-users" style="font-size:26px;font-weight:700;color:#7c3aed;margin-top:4px">-</div>
+        </div>
+      </div>
+      <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="ghost" type="button" id="stats-refresh-btn">刷新统计</button>
+        <span class="muted" id="stats-meta" style="font-size:13px"></span>
+      </div>
+      <div class="msg" id="stats-msg"></div>
+    </section>
+
     <section class="card" id="teacher-board" hidden>
       <div class="status-head">
         <h2>教师端 · 人岗推荐看板</h2>
@@ -824,6 +855,52 @@
                 }
               });
             });
+
+            var statsSec = document.getElementById('teacher-user-stats');
+            statsSec.removeAttribute('hidden');
+            function loadTeacherUserStats() {
+              var sMsg = document.getElementById('stats-msg');
+              var sMeta = document.getElementById('stats-meta');
+              var sBtn = document.getElementById('stats-refresh-btn');
+              window.CareerUI.setLoading(sBtn, true);
+              API.get('/api/v1/usage/export').then(function (r) {
+                window.CareerUI.setLoading(sBtn, false);
+                if (!r.ok) {
+                  API.showMessage(sMsg, '加载统计失败：' + (r.message || r.code), true);
+                  return;
+                }
+                var csvText = String(r.data.csv || '').trim();
+                var lines = csvText ? csvText.split(/\r?\n/) : [];
+                var regUsers = Object.create(null);
+                var resUsers = Object.create(null);
+                var ivUsers = Object.create(null);
+                for (var i = 1; i < lines.length; i++) {
+                  var cols = lines[i].split(',');
+                  if (cols.length < 3) { continue; }
+                  var evType = cols[1].trim();
+                  var uid = cols[2].trim();
+                  if (!uid) { continue; }
+                  if (evType === 'register') { regUsers[uid] = true; }
+                  else if (evType === 'resume_created') { resUsers[uid] = true; }
+                  else if (evType === 'interview_completed') { ivUsers[uid] = true; }
+                }
+                var regKeys = Object.keys(regUsers);
+                var resKeys = Object.keys(resUsers);
+                var ivKeys = Object.keys(ivUsers);
+                var q5Count = 0;
+                regKeys.forEach(function (uid) {
+                  if (resUsers[uid] && ivUsers[uid]) { q5Count += 1; }
+                });
+                document.getElementById('stat-registered-users').textContent = String(regKeys.length);
+                document.getElementById('stat-resume-users').textContent = String(resKeys.length);
+                document.getElementById('stat-interview-users').textContent = String(ivKeys.length);
+                document.getElementById('stat-q5-users').textContent = String(q5Count);
+                sMeta.textContent = '共统计到 ' + String(r.data.row_count || 0) + ' 条使用留痕事件';
+                API.showMessage(sMsg, '', false);
+              });
+            }
+            document.getElementById('stats-refresh-btn').addEventListener('click', loadTeacherUserStats);
+            loadTeacherUserStats();
 
             var usageSec = document.getElementById('teacher-usage-export');
             usageSec.removeAttribute('hidden');
