@@ -32,15 +32,15 @@
     </header>
 
   <main class="container">
-    <h1 class="page-title">我的</h1>
-    <p class="page-sub">查看你的账号信息与快捷入口。</p>
-    <div class="grid">
-      <section class="card">
+    <h1 class="page-title" id="me-page-title">我的</h1>
+    <p class="page-sub" id="me-page-sub">查看你的账号信息与快捷入口。</p>
+    <div class="grid" id="me-top-grid">
+      <section class="card" id="account-info-card">
         <h2>账号信息</h2>
         <div class="msg" id="msg"></div>
         <ul class="list" id="user-list"></ul>
       </section>
-      <section class="card">
+      <section class="card" id="quick-entry-card">
         <h2>快捷入口</h2>
         <div class="quick" id="quick-links" style="grid-template-columns:1fr 1fr">
           <a href="/jobs.html">企业需求</a>
@@ -57,7 +57,7 @@
         <h2>教师端 · 已注册用户数统计</h2>
         <span class="status-badge">仅教师可见 · 实时汇总</span>
       </div>
-      <p class="muted">基于 <code>usage_events</code> 留痕数据自动去重统计（含演示账号与真实注册用户），点击右侧按钮可随时刷新。</p>
+      <p class="muted">基于平台留痕数据自动去重统计（含演示账号与真实注册用户），点击下方按钮可随时刷新。</p>
       <div class="row" style="gap:12px;flex-wrap:wrap;margin:12px 0">
         <div style="flex:1;min-width:140px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
           <div class="muted" style="font-size:12px">已注册用户总数</div>
@@ -93,6 +93,24 @@
         <select id="board-job" aria-label="选择岗位"></select>
         <button class="ghost" type="button" id="board-query">查询推荐</button>
       </div>
+      <div class="row" id="board-kpis" style="gap:12px;flex-wrap:wrap;margin:12px 0">
+        <div style="flex:1;min-width:130px;padding:10px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">岗位要求技能数</div>
+          <div id="board-kpi-skills" style="font-size:22px;font-weight:700;color:#2563eb;margin-top:2px">-</div>
+        </div>
+        <div style="flex:1;min-width:130px;padding:10px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">匹配候选人数</div>
+          <div id="board-kpi-total" style="font-size:22px;font-weight:700;color:#0891b2;margin-top:2px">-</div>
+        </div>
+        <div style="flex:1;min-width:130px;padding:10px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">已开启导出授权</div>
+          <div id="board-kpi-auth" style="font-size:22px;font-weight:700;color:#059669;margin-top:2px">-</div>
+        </div>
+        <div style="flex:1;min-width:130px;padding:10px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">当前最高匹配度</div>
+          <div id="board-kpi-top" style="font-size:22px;font-weight:700;color:#7c3aed;margin-top:2px">-</div>
+        </div>
+      </div>
       <div class="msg" id="board-msg"></div>
       <div class="board-algo" id="board-algo">尚未查询。选择岗位后点击「查询推荐」，这里会显示匹配依据与候选人。</div>
       <ul class="list" id="board-list"></ul>
@@ -122,6 +140,12 @@
       <div class="msg" id="board-preview-msg"></div>
       <iframe class="board-frame" id="board-frame" title="定制简历预览" hidden></iframe>
       <p class="status-foot">规则生成 / 需人工核对：预览与打包内容由服务端模板对已有技能与项目重新组织生成，不编造经历；批量下载 ZIP 含定制简历（PDF/HTML）与推荐汇总表 CSV，仅打包已开启导出授权的候选人。</p>
+      <div style="margin-top:16px;padding:14px 16px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;font-size:13px;line-height:1.7">
+        <strong style="display:block;margin-bottom:6px;color:#0f172a">推荐机制与隐私边界说明</strong>
+        <div class="muted">1. <strong>可解释匹配公式</strong>：匹配度 = 技能交集覆盖率 × 60% + 匹配技能自评熟练度 × 40%，同时展示绿色「已具备」与红色「待补足」双色标签。</div>
+        <div class="muted">2. <strong>隐私授权前置校验</strong>：学生默认关闭简历导出授权，未开启授权的候选人仅参与统计，定制简历预览与 ZIP 打包均会自动拦截排除。</div>
+        <div class="muted">3. <strong>一键交付物内容</strong>：打包下载的 ZIP 包含所选已授权候选人的岗位定制简历、推荐汇总表 CSV，并自动写入使用留痕。</div>
+      </div>
     </section>
 
     <section class="card" id="teacher-import" hidden style="margin-top:16px">
@@ -132,10 +156,11 @@
       <p class="muted">支持上传 CSV 文件，或直接从 Excel / WPS 复制多行（账号、姓名、邮箱、年级、初始密码）粘贴到下方输入框，批量创建学生账号。</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <button class="ghost" type="button" id="import-template-btn">下载 CSV 模板</button>
+        <button class="ghost" type="button" id="import-sample-btn">一键填入示例数据</button>
         <input id="import-file" type="file" accept=".csv,.txt" style="width:auto">
       </div>
       <label for="import-paste">或直接从 Excel 复制粘贴（表头可选，支持逗号或制表符分隔）</label>
-      <textarea id="import-paste" rows="5" placeholder="示例（制表符或逗号分隔）：&#10;account,display_name,email,grade,password&#10;20240101,张三,zhangsan@example.com,大三,Stu2026pass"></textarea>
+      <textarea id="import-paste" rows="5" placeholder="示例（制表符或逗号分隔）：&#10;账号,姓名,邮箱,年级,初始密码&#10;20240101,张三,zhangsan@example.com,大三,Stu2026pass"></textarea>
       <label for="import-default-pwd">缺省初始密码（可选；留空时为缺失密码的行自动生成 10 位随机合规密码）</label>
       <input id="import-default-pwd" type="text" maxlength="64" placeholder="至少 8 位且同时包含字母与数字">
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
@@ -145,6 +170,29 @@
       </div>
       <div class="msg" id="import-msg"></div>
       <ul class="list" id="import-preview-list" style="margin-top:8px"></ul>
+      <div style="margin-top:16px;padding:14px 16px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;font-size:13px">
+        <strong style="display:block;margin-bottom:8px;color:#0f172a">导入规范与常见问题</strong>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead>
+              <tr style="border-bottom:1px solid #cbd5e1;text-align:left;color:#334155">
+                <th style="padding:6px 8px">列顺序</th>
+                <th style="padding:6px 8px">是否必填</th>
+                <th style="padding:6px 8px">格式要求</th>
+                <th style="padding:6px 8px">示例</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px solid #e2e8f0"><td style="padding:6px 8px">1. 账号</td><td style="padding:6px 8px">必填</td><td style="padding:6px 8px">3–64 位字母/数字/下划线，全站唯一</td><td style="padding:6px 8px">20240101</td></tr>
+              <tr style="border-bottom:1px solid #e2e8f0"><td style="padding:6px 8px">2. 真实姓名</td><td style="padding:6px 8px">必填</td><td style="padding:6px 8px">1–32 位真实姓名</td><td style="padding:6px 8px">张三</td></tr>
+              <tr style="border-bottom:1px solid #e2e8f0"><td style="padding:6px 8px">3. 邮箱</td><td style="padding:6px 8px">选填</td><td style="padding:6px 8px">合法邮箱格式，可留空</td><td style="padding:6px 8px">zhangsan@cjlu.edu.cn</td></tr>
+              <tr style="border-bottom:1px solid #e2e8f0"><td style="padding:6px 8px">4. 年级</td><td style="padding:6px 8px">选填</td><td style="padding:6px 8px">大一 / 大二 / 大三 / 大四 / 研究生</td><td style="padding:6px 8px">大三</td></tr>
+              <tr><td style="padding:6px 8px">5. 初始密码</td><td style="padding:6px 8px">选填</td><td style="padding:6px 8px">至少 8 位且含字母与数字；留空将使用缺省密码或自动生成</td><td style="padding:6px 8px">Stu2026pass</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted" style="margin:10px 0 0">提示：重复账号会自动跳过并在结果列表中标出；创建完成后可点击「导出结果 CSV」将初始账号与密码分发给学生。</p>
+      </div>
     </section>
 
     <section class="card" id="teacher-reset-pwd" hidden style="margin-top:16px">
@@ -171,12 +219,62 @@
 
     <section class="card" id="teacher-usage-export" hidden style="margin-top:16px">
       <div class="status-head">
-        <h2>教师端 · 使用记录导出（CSV）</h2>
-        <span class="status-badge">仅教师可见</span>
+        <h2>教师端 · 使用记录与教学审计</h2>
+        <span class="status-badge" id="usage-q5-badge">仅教师可见</span>
       </div>
-      <p class="muted">一键导出平台使用记录（UTF-8 CSV 格式），便于教学统计与核验。</p>
-      <button class="primary" type="button" id="usage-export-btn">导出使用记录 CSV</button>
+      <p class="muted">实时预览平台使用记录并支持一键导出 UTF-8 CSV，用于课程教学统计与核验。</p>
+
+      <div class="row" style="gap:12px;flex-wrap:wrap;margin:12px 0">
+        <div style="flex:1;min-width:130px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">总留痕记录数</div>
+          <div id="usage-kpi-total" style="font-size:24px;font-weight:700;color:#0f172a;margin-top:4px">-</div>
+        </div>
+        <div style="flex:1;min-width:130px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">用户注册次数</div>
+          <div id="usage-kpi-reg" style="font-size:24px;font-weight:700;color:#2563eb;margin-top:4px">-</div>
+        </div>
+        <div style="flex:1;min-width:130px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">创建简历次数</div>
+          <div id="usage-kpi-res" style="font-size:24px;font-weight:700;color:#0891b2;margin-top:4px">-</div>
+        </div>
+        <div style="flex:1;min-width:130px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc">
+          <div class="muted" style="font-size:12px">完成面试次数</div>
+          <div id="usage-kpi-iv" style="font-size:24px;font-weight:700;color:#059669;margin-top:4px">-</div>
+        </div>
+      </div>
+
+      <div id="usage-dist-bars" style="margin:12px 0 16px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff"></div>
+
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <select id="usage-filter-type" aria-label="按操作类型筛选" style="width:auto;min-width:160px">
+          <option value="">全部操作类型</option>
+          <option value="register">用户注册</option>
+          <option value="resume_created">创建简历</option>
+          <option value="interview_completed">完成模拟面试</option>
+          <option value="resume_batch_download">批量导出简历</option>
+        </select>
+        <input id="usage-filter-uid" type="text" placeholder="按账号关键字搜索" style="flex:1;min-width:180px">
+        <button class="ghost" type="button" id="usage-refresh-btn">刷新明细</button>
+        <button class="primary" type="button" id="usage-export-btn">导出使用记录 CSV</button>
+      </div>
       <div class="msg" id="usage-export-msg"></div>
+
+      <div style="overflow-x:auto;margin-top:10px;border:1px solid #e2e8f0;border-radius:10px">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0;text-align:left;color:#334155">
+              <th style="padding:8px 10px">发生时间</th>
+              <th style="padding:8px 10px">操作类型</th>
+              <th style="padding:8px 10px">账号</th>
+              <th style="padding:8px 10px">状态</th>
+            </tr>
+          </thead>
+          <tbody id="usage-table-body">
+            <tr><td colspan="4" class="muted" style="padding:14px;text-align:center">正在加载留痕明细…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="status-foot" style="margin-top:10px">隐私合规说明：仅展示和导出操作时间、操作类型、账号与执行状态，绝不包含密码、简历正文、岗位描述或音频内容；页面默认展示最新 50 条记录，完整记录请点击导出 CSV。</p>
     </section>
 
     <section class="card" id="change-password-card" style="margin-top:16px">
@@ -258,16 +356,28 @@
               String(job.company_name || '') + ' · ' + String(job.position_name || '') + tag);
           });
           lastJobId = select.value;
+          var curPanel = new URLSearchParams(window.location.search || '').get('panel') || '';
+          if (curPanel === 'board' && lastJobId) {
+            query();
+          }
         });
       }
 
       function renderAlgorithm(data) {
         var algo = data.algorithm || {};
+        var reqSkills = data.required_skills || [];
+        var items = data.items || [];
+        var authCount = items.filter(function (it) { return !!it.export_authorized; }).length;
+        var topScore = items.length ? String(items[0].match_score) : '-';
+        setText('board-kpi-skills', String(reqSkills.length));
+        setText('board-kpi-total', String(data.total || items.length || 0));
+        setText('board-kpi-auth', String(authCount));
+        setText('board-kpi-top', topScore);
         setText('board-algo',
           '匹配依据：技能匹配度 60% + 熟练度 40%'
           + (algo.period_filter_applied ? '；已按可实习时间筛选' : '')
           + '；结果仅供参考，不构成录用结论。'
-          + '\n岗位要求：' + (data.required_skills || []).join(' / ')
+          + '\n岗位要求：' + reqSkills.join(' / ')
           + ' ｜ 共 ' + String(data.total || 0) + ' 名候选人，返回 ' + String(data.returned || 0) + ' 名。'
         );
       }
@@ -720,25 +830,17 @@
           addRow(ul, '角色', Auth.roleLabel ? Auth.roleLabel(role) : role);
           if (role === 'student') { addRow(ul, '年级', user.grade); }
           addRow(ul, '邮箱', user.email);
-          if (role === 'teacher' || role === 'alumnus') {
+          if (role === 'alumnus') {
             var ql = document.getElementById('quick-links');
             var qn = document.getElementById('quick-note');
             if (ql) {
               ql.textContent = '';
-              var entries = role === 'teacher'
-                ? [
-                    { href: '/jobs.html', text: '企业需求池' },
-                    { href: '/skills.html', text: '岗位技能分析' },
-                    { href: '#teacher-board', text: '人岗推荐看板' },
-                    { href: '#teacher-import', text: '批量导入学生' }
-                  ]
-                : [
-                    { href: '/jobs.html', text: '企业需求池' },
-                    { href: '/skills.html', text: '岗位技能分析' },
-                    { href: '/explore.html', text: '毕业去向地图' },
-                    { href: '#change-password-card', text: '修改密码' }
-                  ];
-              entries.forEach(function (it) {
+              [
+                { href: '/jobs.html', text: '企业需求池' },
+                { href: '/skills.html', text: '岗位技能分析' },
+                { href: '/explore.html', text: '毕业去向地图' },
+                { href: '#change-password-card', text: '修改密码' }
+              ].forEach(function (it) {
                 var a = document.createElement('a');
                 a.href = it.href;
                 a.textContent = it.text;
@@ -746,9 +848,7 @@
               });
             }
             if (qn) {
-              qn.textContent = role === 'teacher'
-                ? '教师工作台已与学生个人自评/简历/面试表单隔离；所有岗位推荐与简历预览均严格校验学生导出授权。'
-                : '欢迎校友录入真实企业实习与校招需求，助力在校学弟学妹明确技能培养方向。';
+              qn.textContent = '欢迎校友录入真实企业实习与校招需求，助力在校学弟学妹明确技能培养方向。';
             }
           }
           document.getElementById('change-pwd-form').addEventListener('submit', function (ev) {
@@ -772,8 +872,6 @@
             });
           });
           if (role === 'teacher') {
-            var board = document.getElementById('teacher-board');
-            board.removeAttribute('hidden');
             loadJobs();
             document.getElementById('board-query').addEventListener('click', query);
             document.getElementById('board-preview').addEventListener('click', preview);
@@ -810,14 +908,21 @@
             document.getElementById('board-brief-btn').addEventListener('click', renderGapBrief);
             document.getElementById('board-brief-print').addEventListener('click', function () { window.print(); });
 
-            var imp = document.getElementById('teacher-import');
-            imp.removeAttribute('hidden');
             document.getElementById('import-template-btn').addEventListener('click', function () {
               triggerCsvDownload('学生导入模板.csv', [
                 '账号,姓名,邮箱,年级,初始密码',
                 '20240101,张三,zhangsan@example.com,大三,Stu2026pass',
                 '20240102,李四,lisi@example.com,大一,'
               ]);
+            });
+            document.getElementById('import-sample-btn').addEventListener('click', function () {
+              document.getElementById('import-paste').value = [
+                '账号,姓名,邮箱,年级,初始密码',
+                '20240201,王明轩,wangmx@cjlu-ai.edu.cn,大三,Stu2026pass',
+                '20240202,李思雨,lisy@cjlu-ai.edu.cn,大二,Stu2026pass',
+                '20240203,赵浩然,zhaohr@cjlu-ai.edu.cn,大四,'
+              ].join('\n');
+              parseImportText();
             });
             document.getElementById('import-file').addEventListener('change', function (ev) {
               var file = ev.target.files && ev.target.files[0];
@@ -833,8 +938,6 @@
             document.getElementById('import-start-btn').addEventListener('click', runBatchImport);
             document.getElementById('import-export-btn').addEventListener('click', exportImportResult);
 
-            var resetSec = document.getElementById('teacher-reset-pwd');
-            resetSec.removeAttribute('hidden');
             document.getElementById('reset-pwd-form').addEventListener('submit', function (ev) {
               ev.preventDefault();
               var rMsg = document.getElementById('reset-pwd-msg');
@@ -856,8 +959,63 @@
               });
             });
 
+            var panel = new URLSearchParams(window.location.search || '').get('panel') || '';
+            var pageTitleEl = document.getElementById('me-page-title');
+            var pageSubEl = document.getElementById('me-page-sub');
+            var topGrid = document.getElementById('me-top-grid');
+            var quickCard = document.getElementById('quick-entry-card');
+            var accCard = document.getElementById('account-info-card');
+            var pwdCard = document.getElementById('change-password-card');
+
+            if (quickCard) { quickCard.setAttribute('hidden', ''); }
+            if (accCard) { accCard.classList.add('span-2'); }
+
             var statsSec = document.getElementById('teacher-user-stats');
-            statsSec.removeAttribute('hidden');
+            var resetSec = document.getElementById('teacher-reset-pwd');
+            var boardSec = document.getElementById('teacher-board');
+            var impSec = document.getElementById('teacher-import');
+            var usageSec = document.getElementById('teacher-usage-export');
+
+            if (panel === 'board') {
+              if (pageTitleEl) { pageTitleEl.textContent = '人岗推荐看板'; }
+              if (pageSubEl) { pageSubEl.textContent = '按企业岗位筛选匹配候选人、预览定制简历并一键批量打包下载。'; }
+              if (topGrid) { topGrid.setAttribute('hidden', ''); topGrid.style.display = 'none'; }
+              if (pwdCard) { pwdCard.setAttribute('hidden', ''); }
+              if (statsSec) { statsSec.setAttribute('hidden', ''); }
+              if (resetSec) { resetSec.setAttribute('hidden', ''); }
+              if (impSec) { impSec.setAttribute('hidden', ''); }
+              if (usageSec) { usageSec.setAttribute('hidden', ''); }
+              boardSec.removeAttribute('hidden');
+            } else if (panel === 'import') {
+              if (pageTitleEl) { pageTitleEl.textContent = '批量导入学生名单'; }
+              if (pageSubEl) { pageSubEl.textContent = '支持上传 CSV 或直接从 Excel / WPS 粘贴批量创建学生账号。'; }
+              if (topGrid) { topGrid.setAttribute('hidden', ''); topGrid.style.display = 'none'; }
+              if (pwdCard) { pwdCard.setAttribute('hidden', ''); }
+              if (statsSec) { statsSec.setAttribute('hidden', ''); }
+              if (resetSec) { resetSec.setAttribute('hidden', ''); }
+              if (boardSec) { boardSec.setAttribute('hidden', ''); }
+              if (usageSec) { usageSec.setAttribute('hidden', ''); }
+              impSec.removeAttribute('hidden');
+            } else if (panel === 'usage') {
+              if (pageTitleEl) { pageTitleEl.textContent = '使用记录导出'; }
+              if (pageSubEl) { pageSubEl.textContent = '实时查看平台使用记录明细并支持一键导出 CSV，便于教学统计与核验。'; }
+              if (topGrid) { topGrid.setAttribute('hidden', ''); topGrid.style.display = 'none'; }
+              if (pwdCard) { pwdCard.setAttribute('hidden', ''); }
+              if (statsSec) { statsSec.setAttribute('hidden', ''); }
+              if (resetSec) { resetSec.setAttribute('hidden', ''); }
+              if (boardSec) { boardSec.setAttribute('hidden', ''); }
+              if (impSec) { impSec.setAttribute('hidden', ''); }
+              usageSec.removeAttribute('hidden');
+            } else {
+              if (pageTitleEl) { pageTitleEl.textContent = '我的'; }
+              if (pageSubEl) { pageSubEl.textContent = '查看账号信息、已注册用户数统计、重置学生密码及账号安全设置。'; }
+              statsSec.removeAttribute('hidden');
+              resetSec.removeAttribute('hidden');
+              if (boardSec) { boardSec.setAttribute('hidden', ''); }
+              if (impSec) { impSec.setAttribute('hidden', ''); }
+              if (usageSec) { usageSec.setAttribute('hidden', ''); }
+            }
+
             function loadTeacherUserStats() {
               var sMsg = document.getElementById('stats-msg');
               var sMeta = document.getElementById('stats-meta');
@@ -900,10 +1058,170 @@
               });
             }
             document.getElementById('stats-refresh-btn').addEventListener('click', loadTeacherUserStats);
-            loadTeacherUserStats();
+            if (!panel) { loadTeacherUserStats(); }
 
-            var usageSec = document.getElementById('teacher-usage-export');
-            usageSec.removeAttribute('hidden');
+            var usageRowsCache = [];
+            var usageEventLabels = {
+              register: '用户注册',
+              resume_created: '创建简历',
+              interview_completed: '完成模拟面试',
+              resume_batch_download: '批量导出简历'
+            };
+            function formatEpoch(secStr) {
+              var raw = String(secStr || '').trim();
+              if (!raw) { return '-'; }
+              var d;
+              var n = Number(raw);
+              if (!isNaN(n) && n > 0) {
+                d = new Date(n > 1e12 ? n : n * 1000);
+              } else {
+                d = new Date(raw);
+              }
+              if (!d || isNaN(d.getTime())) { return raw; }
+              function pad(v) { return v < 10 ? '0' + v : String(v); }
+              return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+                + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+            }
+            function renderUsageTable() {
+              var tbody = document.getElementById('usage-table-body');
+              if (!tbody) { return; }
+              var fType = (document.getElementById('usage-filter-type').value || '').trim();
+              var fUid = (document.getElementById('usage-filter-uid').value || '').trim().toLowerCase();
+              var filtered = usageRowsCache.filter(function (row) {
+                if (fType && row.event_type !== fType) { return false; }
+                var acct = (row.account || row.user_id || '').toLowerCase();
+                if (fUid && acct.indexOf(fUid) < 0) { return false; }
+                return true;
+              }).slice(0, 50);
+              tbody.textContent = '';
+              if (!filtered.length) {
+                var tr0 = document.createElement('tr');
+                var td0 = document.createElement('td');
+                td0.colSpan = 4;
+                td0.className = 'muted';
+                td0.style.cssText = 'padding:14px;text-align:center';
+                td0.textContent = '暂无符合筛选条件的留痕记录。';
+                tr0.appendChild(td0);
+                tbody.appendChild(tr0);
+                return;
+              }
+              filtered.forEach(function (row) {
+                var tr = document.createElement('tr');
+                tr.style.borderBottom = '1px solid #f1f5f9';
+                var statusLabel = row.result === 'ok' ? '成功' : row.result;
+                var cells = [
+                  formatEpoch(row.created_at),
+                  usageEventLabels[row.event_type] || row.event_type,
+                  row.account || row.user_id,
+                  statusLabel
+                ];
+                cells.forEach(function (val, idx) {
+                  var td = document.createElement('td');
+                  td.style.cssText = 'padding:8px 10px;white-space:nowrap';
+                  if (idx === 1) {
+                    var badge = document.createElement('span');
+                    badge.className = 'gap-pill ' + (row.event_type === 'register' ? 'gap-pill-ok' : 'gap-pill-warn');
+                    badge.style.margin = '0';
+                    badge.textContent = val;
+                    td.appendChild(badge);
+                  } else {
+                    td.textContent = val;
+                  }
+                  tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+              });
+            }
+            function loadUsageAuditPanel() {
+              var uMsg = document.getElementById('usage-export-msg');
+              var rBtn = document.getElementById('usage-refresh-btn');
+              window.CareerUI.setLoading(rBtn, true);
+              API.get('/api/v1/usage/export').then(function (r) {
+                window.CareerUI.setLoading(rBtn, false);
+                if (!r.ok) {
+                  API.showMessage(uMsg, '加载明细失败：' + (r.message || r.code), true);
+                  return;
+                }
+                var acctMap = (r.data && r.data.user_accounts) || {};
+                var csvText = String(r.data.csv || '').trim();
+                var lines = csvText ? csvText.split(/\r?\n/) : [];
+                var rows = [];
+                var counts = { register: 0, resume_created: 0, interview_completed: 0, resume_batch_download: 0 };
+                for (var i = 1; i < lines.length; i++) {
+                  var cols = lines[i].split(',');
+                  if (cols.length < 5) { continue; }
+                  var uid = cols[2].trim();
+                  var item = {
+                    event_id: cols[0].trim(),
+                    event_type: cols[1].trim(),
+                    user_id: uid,
+                    account: acctMap[uid] || uid,
+                    created_at: cols[3].trim(),
+                    result: cols[4].trim()
+                  };
+                  rows.push(item);
+                  if (counts[item.event_type] !== undefined) { counts[item.event_type] += 1; }
+                }
+                rows.sort(function (a, b) {
+                  var ta = new Date(a.created_at).getTime() || Number(a.created_at) || 0;
+                  var tb = new Date(b.created_at).getTime() || Number(b.created_at) || 0;
+                  return tb - ta;
+                });
+                usageRowsCache = rows;
+                var total = rows.length;
+                setText('usage-kpi-total', String(total));
+                setText('usage-kpi-reg', String(counts.register));
+                setText('usage-kpi-res', String(counts.resume_created));
+                setText('usage-kpi-iv', String(counts.interview_completed));
+                var q5Badge = document.getElementById('usage-q5-badge');
+                if (q5Badge) {
+                  q5Badge.textContent = r.data.q5_three_events_recorded ? '三事件闭环已齐全' : '三事件尚有缺项';
+                }
+                var distBox = document.getElementById('usage-dist-bars');
+                if (distBox) {
+                  distBox.textContent = '';
+                  var distTitle = document.createElement('div');
+                  distTitle.style.cssText = 'font-size:13px;font-weight:700;color:#0f172a;margin-bottom:8px';
+                  distTitle.textContent = '操作类型分布统计';
+                  distBox.appendChild(distTitle);
+                  var specs = [
+                    { key: 'register', label: '用户注册', color: '#2563eb' },
+                    { key: 'resume_created', label: '创建简历', color: '#0891b2' },
+                    { key: 'interview_completed', label: '完成模拟面试', color: '#059669' },
+                    { key: 'resume_batch_download', label: '批量导出简历', color: '#7c3aed' }
+                  ];
+                  specs.forEach(function (sp) {
+                    var c = counts[sp.key] || 0;
+                    var pct = total ? Math.round((c / total) * 100) : 0;
+                    var wrap = document.createElement('div');
+                    wrap.style.margin = '6px 0';
+                    var top = document.createElement('div');
+                    top.style.cssText = 'display:flex;justify-content:space-between;font-size:12px;color:#475569';
+                    var s1 = document.createElement('span');
+                    s1.textContent = sp.label;
+                    var s2 = document.createElement('span');
+                    s2.textContent = String(c) + ' 条（' + String(pct) + '%）';
+                    top.appendChild(s1);
+                    top.appendChild(s2);
+                    wrap.appendChild(top);
+                    var track = document.createElement('div');
+                    track.style.cssText = 'height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:3px';
+                    var bar = document.createElement('div');
+                    bar.style.cssText = 'height:100%;border-radius:999px';
+                    bar.style.background = sp.color;
+                    bar.style.width = (c > 0 ? Math.max(4, pct) : 0) + '%';
+                    track.appendChild(bar);
+                    wrap.appendChild(track);
+                    distBox.appendChild(wrap);
+                  });
+                }
+                renderUsageTable();
+              });
+            }
+            document.getElementById('usage-filter-type').addEventListener('change', renderUsageTable);
+            document.getElementById('usage-filter-uid').addEventListener('input', renderUsageTable);
+            document.getElementById('usage-refresh-btn').addEventListener('click', loadUsageAuditPanel);
+            if (panel === 'usage') { loadUsageAuditPanel(); }
             document.getElementById('usage-export-btn').addEventListener('click', function () {
               var uMsg = document.getElementById('usage-export-msg');
               var uBtn = document.getElementById('usage-export-btn');

@@ -28,8 +28,9 @@
   var TEACHER_ITEMS = [
     { href: '/', label: '首页', icon: 'home' },
     { href: '/jobs.html', label: '企业需求', icon: 'briefcase' },
-    { href: '/skills.html', label: '技能中心', icon: 'bar-chart' },
-    { href: '/explore.html', label: '去向探索', icon: 'compass' }
+    { href: '/me.html?panel=board', label: '人岗推荐看板', icon: 'layout' },
+    { href: '/me.html?panel=import', label: '批量导入学生', icon: 'user-plus' },
+    { href: '/me.html?panel=usage', label: '使用记录导出', icon: 'file-text' }
   ];
   var ALUMNUS_ITEMS = [
     { href: '/', label: '首页', icon: 'home' },
@@ -84,7 +85,14 @@
 
   function isActive(href) {
     var path = global.location.pathname;
-    return href === '/' ? (path === '/' || path === '/index.html') : path === href;
+    var search = global.location.search || '';
+    if (href.indexOf('?') >= 0) {
+      return (path + search) === href;
+    }
+    if (href === '/') {
+      return path === '/' || path === '/index.html';
+    }
+    return path === href && !search;
   }
 
   function readCollapsed() {

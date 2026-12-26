@@ -90,11 +90,23 @@
             var links;
             if (role === 'teacher') {
               links = [
-                { href: '/me.html', text: '进入教师工作台' },
+                { href: '/me.html?panel=board', text: '人岗推荐看板' },
                 { href: '/jobs.html', text: '浏览 / 录入企业需求' },
-                { href: '/skills.html', text: '技能中心' },
-                { href: '/explore.html', text: '毕业去向地图' }
+                { href: '/me.html?panel=import', text: '批量导入学生' },
+                { href: '/me.html?panel=usage', text: '使用记录导出' },
+                { href: '/me.html', text: '个人中心与统计' }
               ];
+              var cards = document.querySelectorAll('.grid .card');
+              if (cards.length >= 2) {
+                var h0 = cards[0].querySelector('h2');
+                var p0 = cards[0].querySelector('p');
+                if (h0) { h0.textContent = '教师工作台导览'; }
+                if (p0) { p0.textContent = '在左侧边栏可直达企业需求录入、人岗推荐看板（自动计算技能匹配度与双色标签）、批量导入学生名单与使用记录审计；点击左下角头像可查看已注册用户统计与重置学生密码。'; }
+                var h1 = cards[1].querySelector('h2');
+                var p1 = cards[1].querySelector('p');
+                if (h1) { h1.textContent = '隐私与合规边界说明'; }
+                if (p1) { p1.textContent = '教师端已与学生个人自评/简历/面试表单隔离；定制简历预览与 ZIP 批量打包均逐份校验学生导出授权（默认关闭），所有关键操作自动留痕可核查。'; }
+              }
             } else if (role === 'alumnus') {
               links = [
                 { href: '/jobs.html', text: '浏览 / 录入企业需求' },

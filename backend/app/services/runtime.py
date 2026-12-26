@@ -47,7 +47,7 @@ def build_runtime(settings: Settings) -> Runtime:
     recommendations = RecommendationService(
         settings, auth, jobs, profile, resumes, events=events, skills=skills
     )
-    usage_export = UsageExportService(settings, events)
+    usage_export = UsageExportService(settings, events, db=db)
     return Runtime(
         settings=settings,
         db=db,

@@ -92,9 +92,21 @@ def build_csv(events: List[Dict[str, Any]]) -> str:
 
 
 class UsageExportService:
-    def __init__(self, settings: Settings, event_store: Any) -> None:
+    def __init__(self, settings: Settings, event_store: Any, db: Any = None) -> None:
         self._settings = settings
         self._events = event_store
+        self._db = db
+
+    def _load_user_accounts(self) -> Dict[str, str]:
+        if self._db is None:
+            return {}
+        try:
+            with self._db.cursor() as cur:
+                cur.execute("SELECT `user_id`, `account` FROM `users`")
+                rows = cur.fetchall() or []
+            return {str(r["user_id"]): str(r["account"]) for r in rows if r.get("user_id")}
+        except Exception:  # noqa: BLE001
+            return {}
 
     def _assert_allowed(self, principal: Principal) -> None:
         if principal is None or principal.anonymous or not principal.user_id:
@@ -122,6 +134,7 @@ class UsageExportService:
         )
         # D6-01：Q5 三事件**类型齐全**才为 true；只有一两类时仍如实为 false
         q5_recorded = all(item in event_types for item in Q5_EVENT_TYPES)
+        user_accounts = self._load_user_accounts()
         return {
             "filename": "usage_events_" + time.strftime("%Y%m%d", time.gmtime()) + ".csv",
             "content_type": "text/csv; charset=utf-8",
@@ -130,6 +143,7 @@ class UsageExportService:
             "row_count": len(events),
             "columns": list(CSV_COLUMNS),
             "event_types": event_types,
+            "user_accounts": user_accounts,
             # 与 Q5 取证链的关系如实标注，不冒充已完成
             "q5_three_events_recorded": q5_recorded,
             "note": (
